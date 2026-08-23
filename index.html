@@ -1,0 +1,4172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>冲动的小鸡</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    body {
+      font-family: 'Microsoft YaHei', sans-serif;
+      background: #1a1a2e;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+    }
+    
+    #app {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    
+    .game-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 900px;
+      padding: 15px 20px;
+      background: rgba(0, 0, 0, 0.6);
+      border-radius: 15px 15px 0 0;
+      color: white;
+    }
+    
+    .score { font-size: 24px; font-weight: bold; }
+    .score span { color: #ffd700; }
+    .level-indicator { font-size: 20px; color: #4ecdc4; }
+    
+    .game-container {
+      position: relative;
+      width: 900px;
+      height: 600px;
+      border-radius: 0 0 15px 15px;
+      overflow: hidden;
+    }
+    
+    canvas {
+      display: block;
+      cursor: crosshair;
+    }
+    
+    .overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.85);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 10;
+    }
+    
+    .overlay.hidden { display: none; }
+    
+    .overlay h1 {
+      font-size: 56px;
+      color: #ffd700;
+      margin-bottom: 20px;
+      text-shadow: 3px 3px 6px rgba(0,0,0,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+    }
+    
+    /* 标题旁的小鸡头像 */
+    .chicken-avatar {
+      width: 72px;
+      height: 72px;
+      flex-shrink: 0;
+      filter: drop-shadow(2px 4px 6px rgba(0,0,0,0.5));
+      animation: chickenBob 1.8s ease-in-out infinite;
+    }
+    @keyframes chickenBob {
+      0%, 100% { transform: translateY(0) rotate(-2deg); }
+      50% { transform: translateY(-6px) rotate(2deg); }
+    }
+    
+    .overlay p {
+      font-size: 22px;
+      color: white;
+      margin-bottom: 30px;
+    }
+    
+    .btn {
+      padding: 15px 50px;
+      font-size: 22px;
+      font-weight: bold;
+      color: white;
+      background: linear-gradient(145deg, #ff6b6b, #ee5a5a);
+      border: none;
+      border-radius: 30px;
+      cursor: pointer;
+      transition: all 0.3s;
+      box-shadow: 0 4px 15px rgba(255, 107, 107, 0.4);
+    }
+    
+    .btn:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 6px 20px rgba(255, 107, 107, 0.6);
+    }
+    
+    .controls {
+      display: flex;
+      gap: 15px;
+      margin-top: 15px;
+    }
+    
+    .control-btn {
+      padding: 10px 25px;
+      font-size: 16px;
+      color: white;
+      background: rgba(255, 255, 255, 0.15);
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    
+    .control-btn:hover { background: rgba(255, 255, 255, 0.25); }
+    
+    .bird-icons { display: flex; gap: 8px; align-items: center; }
+    .bird-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #ff6b6b, #c0392b);
+      position: relative;
+      flex-shrink: 0;
+    }
+    .bird-icon.blue {
+      background: radial-gradient(circle at 30% 30%, #4fc3f7, #1565c0);
+    }
+    .bird-icon.green {
+      background: radial-gradient(circle at 30% 30%, #81c784, #2e7d32);
+    }
+    .bird-icon.yellow {
+      background: radial-gradient(circle at 30% 30%, #fff176, #f57f17);
+      box-shadow: 0 0 8px rgba(255, 235, 59, 0.7);
+    }
+    .bird-icon.yellow::after {
+      content: '🎈';
+      position: absolute;
+      top: -8px; left: 50%;
+      transform: translateX(-50%);
+      font-size: 14px;
+    }
+    .bird-icon.bomb {
+      background: repeating-linear-gradient(
+        -45deg,
+        #ffeb3b 0px, #ffeb3b 6px,
+        #263238 6px, #263238 12px
+      );
+      box-shadow: 0 0 10px rgba(255, 61, 0, 0.85);
+    }
+    .bird-icon.bomb::after {
+      content: '💣';
+      position: absolute;
+      top: -4px; left: 50%;
+      transform: translateX(-50%);
+      font-size: 16px;
+    }
+    .bird-icon.space {
+      background: radial-gradient(circle at 30% 30%, #ffffff, #b0bec5 70%, #37474f);
+      box-shadow: 0 0 10px rgba(0, 188, 212, 0.85);
+    }
+    .bird-icon.space::after {
+      content: '👨‍🚀';
+      position: absolute;
+      top: -5px; left: 50%;
+      transform: translateX(-50%);
+      font-size: 16px;
+    }
+    .bird-icon.bonus::after {
+      content: '🎁';
+      position: absolute;
+      top: -2px; left: -2px; right: -2px; bottom: -2px;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .bird-icon.bonus-red { background: radial-gradient(circle at 30% 30%, #ff6b6b, #c0392b); }
+    .bird-icon.bonus-blue { background: radial-gradient(circle at 30% 30%, #4fc3f7, #1565c0); }
+    .bird-icon.bonus::before {
+      content: '';
+      position: absolute;
+      top: -3px; left: -3px; right: -3px; bottom: -3px;
+      border-radius: 50%;
+      border: 2px dashed #ffd700;
+      animation: spin 3s linear infinite;
+    }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .bird-icon.used { opacity: 0.3; filter: grayscale(0.5); }
+    .bird-icon.used.bonus::before, .bird-icon.used.bonus::after { opacity: 0.3; }
+    
+    /* 第10关Boss战小鸟计数显示样式 */
+    .bird-count-display {
+      font-size: 18px;
+      color: #fff;
+      background: linear-gradient(135deg, #ff6b6b, #ff8e53);
+      padding: 10px 20px;
+      border-radius: 25px;
+      box-shadow: 0 4px 15px rgba(255, 107, 107, 0.4);
+      font-weight: bold;
+      text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+    }
+    .bird-count {
+      font-size: 24px;
+      color: #ffe66d;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+    }
+    
+    .instructions {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      color: white;
+      font-size: 14px;
+      background: rgba(0,0,0,0.6);
+      padding: 8px 12px;
+      border-radius: 6px;
+    }
+    
+    .result { font-size: 40px; margin-bottom: 15px; }
+    .result.win { color: #4ecdc4; }
+    .result.lose { color: #ff6b6b; }
+    
+    .stars { font-size: 45px; margin-bottom: 15px; }
+    .stars span { color: #333; margin: 0 5px; }
+    .stars span.active { color: #ffd700; text-shadow: 0 0 10px #ffd700; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="game-header">
+      <div class="score">分数: <span id="scoreDisplay">0</span></div>
+      <div class="level-indicator">第 <span id="levelDisplay">1</span> 关</div>
+      <div class="bird-icons" id="birdIcons"></div>
+    </div>
+    
+    <div class="game-container">
+      <canvas id="gameCanvas" width="900" height="600"></canvas>
+      
+      <!-- 开始界面 -->
+      <div class="overlay" id="startOverlay">
+        <h1>
+          <svg class="chicken-avatar" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <!-- 鸡冠 -->
+            <path d="M 35 22 Q 32 10 42 18 Q 50 5 58 18 Q 68 10 65 22 Q 62 28 55 26 Q 50 32 45 26 Q 38 28 35 22 Z" fill="#c0392b" stroke="#962d22" stroke-width="1.5"/>
+            <!-- 头部 -->
+            <circle cx="50" cy="48" r="24" fill="#e74c3c"/>
+            <ellipse cx="44" cy="42" rx="8" ry="6" fill="#ff6b6b" opacity="0.7"/>
+            <!-- 眼睛 -->
+            <circle cx="56" cy="44" r="6" fill="white"/>
+            <circle cx="58" cy="44" r="3" fill="#1a1a1a"/>
+            <circle cx="57" cy="43" r="1" fill="white"/>
+            <!-- 喙 -->
+            <path d="M 70 48 L 84 52 L 70 56 Z" fill="#f39c12" stroke="#d68910" stroke-width="1"/>
+            <line x1="70" y1="52" x2="84" y2="52" stroke="#d68910" stroke-width="1"/>
+            <!-- 长脖子 -->
+            <path d="M 45 68 Q 42 80 50 88" stroke="#c0392b" stroke-width="8" stroke-linecap="round" fill="none"/>
+            <!-- 身体 -->
+            <ellipse cx="50" cy="92" rx="14" ry="8" fill="#c0392b"/>
+          </svg>
+          冲动的小鸡
+        </h1>
+        <p>拖动弹弓发射小鸡，消灭所有小猪！共10关，难度递增，第10关为Boss战</p>
+        <p style="font-size:16px;color:#fff176;margin-top:8px;">🟡 第5只：黄色小鸡(击中猪释放3个气球,气球清除方块)</p>
+        <p style="font-size:16px;color:#81c784;margin-top:4px;">🟢 第3只：绿色小鸡(普通击杀，发射后解锁🎁额外1只)</p>
+        <p style="font-size:16px;color:#4fc3f7;margin-top:4px;">🔵 第2只/🎁随机蓝色：命中分身2次(每次3只)+范围叠加伤害</p>
+        <p style="font-size:16px;color:#ff6b6b;margin-top:4px;">🔴 第1只/🎁随机红色：普通高伤击杀</p>
+        <button class="btn" onclick="startGame()">开始游戏</button>
+      </div>
+      
+      <!-- 结果界面 -->
+      <div class="overlay hidden" id="resultOverlay">
+        <div class="result" id="resultText"></div>
+        <div class="stars" id="starsDisplay"></div>
+        <p id="resultScore"></p>
+        <div id="resultButtons" style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;"></div>
+      </div>
+      
+      <div class="instructions">
+        🎯 拖鸟瞄准→松开发射 | 🔴红🟢绿(普通) | 🔵蓝(分身2次+AOE) | 🎁第4只随机奖励鸟 | 🟡黄(气球清方块) | 共6关难度递增
+      </div>
+    </div>
+    
+    <div class="controls">
+      <button class="control-btn" onclick="restartGame()">重新开始</button>
+      <button class="control-btn" onclick="nextLevel()">下一关</button>
+      <button class="control-btn" id="muteBtn" onclick="toggleMute()">🔊 音效</button>
+    </div>
+  </div>
+
+  <script>
+    // 游戏常量
+    const WIDTH = 900, HEIGHT = 600;
+    const GRAVITY = 0.5;
+    const FRICTION = 0.99;
+    const BOUNCE = 0.6;
+    const SLING_X = 150, SLING_Y = 400;
+    const MAX_STRETCH = 120;
+    const GROUND_Y = 540;
+    
+    // 游戏状态
+    let canvas, ctx;
+    let score = 0, level = 1, birdsRemaining = 5;
+    let gameState = 'start'; // start, playing, gameover
+    let gameResult = '';
+    let launchCount = 0; // 发射次数，用于判断发射第几只鸟
+    let bonusBirdType = null; // 第4只（随机奖励鸟）的缓存类型：'red' 或 'blue'
+    
+    // ========== 音效系统 ==========
+    let audioCtx = null;
+    let bgMusicGain = null;
+    let bgMusicOscillators = [];
+    let isBgMusicPlaying = false;
+    let isMuted = false; // 静音标志
+    
+    // 初始化音频上下文
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+    
+    // 播放音效（音效系统）
+    function playSound(type) {
+      if (isMuted || !audioCtx) return;
+      
+      const now = audioCtx.currentTime;
+      
+      switch(type) {
+        case 'launch': // 发射小鸡 - 鸡鸣声
+          playChickenSound(now);
+          break;
+        case 'hitPig': // 击中小猪 - 猪叫声
+          playPigSound(now);
+          break;
+        case 'hitBoss': // 击中巨型猪 - 打击声
+          playBossHitSound(now);
+          break;
+        case 'destroyBlock': // 摧毁方块
+          playBlockSound(now);
+          break;
+        case 'levelComplete': // 关卡完成
+          playLevelCompleteSound(now);
+          break;
+        case 'gameOver': // 游戏结束
+          playGameOverSound(now);
+          break;
+        case 'bonus': // 获得奖励
+          playBonusSound(now);
+          break;
+        case 'pigOuch': // 小猪受伤
+          playPigOuchSound(now);
+          break;
+      }
+    }
+    
+    // 鸡鸣声（发射小鸡时）
+    function playChickenSound(now) {
+      const osc1 = audioCtx.createOscillator();
+      const osc2 = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      
+      osc1.type = 'sawtooth';
+      osc1.frequency.setValueAtTime(800, now);
+      osc1.frequency.exponentialRampToValueAtTime(400, now + 0.15);
+      
+      osc2.type = 'square';
+      osc2.frequency.setValueAtTime(1200, now);
+      osc2.frequency.exponentialRampToValueAtTime(600, now + 0.15);
+      
+      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+      
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(audioCtx.destination);
+      
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + 0.2);
+      osc2.stop(now + 0.2);
+    }
+    
+    // 猪叫声（击中小猪）
+    function playPigSound(now) {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      const filter = audioCtx.createBiquadFilter();
+      
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(200, now);
+      osc.frequency.setValueAtTime(250, now + 0.05);
+      osc.frequency.setValueAtTime(180, now + 0.1);
+      osc.frequency.setValueAtTime(220, now + 0.15);
+      osc.frequency.exponentialRampToValueAtTime(100, now + 0.3);
+      
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(800, now);
+      filter.Q.setValueAtTime(5, now);
+      
+      gain.gain.setValueAtTime(0.25, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+      
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+      
+      osc.start(now);
+      osc.stop(now + 0.35);
+    }
+    
+    // 小猪受伤声音
+    function playPigOuchSound(now) {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(300, now);
+      osc.frequency.exponentialRampToValueAtTime(150, now + 0.1);
+      
+      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+      
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      
+      osc.start(now);
+      osc.stop(now + 0.15);
+    }
+    
+    // 打击巨型猪音效
+    function playBossHitSound(now) {
+      // 低频冲击
+      const osc1 = audioCtx.createOscillator();
+      const gain1 = audioCtx.createGain();
+      
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(80, now);
+      osc1.frequency.exponentialRampToValueAtTime(40, now + 0.3);
+      
+      gain1.gain.setValueAtTime(0.4, now);
+      gain1.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+      
+      osc1.connect(gain1);
+      gain1.connect(audioCtx.destination);
+      
+      osc1.start(now);
+      osc1.stop(now + 0.4);
+      
+      // 高频金属声
+      const osc2 = audioCtx.createOscillator();
+      const gain2 = audioCtx.createGain();
+      
+      osc2.type = 'square';
+      osc2.frequency.setValueAtTime(150, now);
+      osc2.frequency.exponentialRampToValueAtTime(50, now + 0.2);
+      
+      gain2.gain.setValueAtTime(0.1, now);
+      gain2.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+      
+      osc2.connect(gain2);
+      gain2.connect(audioCtx.destination);
+      
+      osc2.start(now);
+      osc2.stop(now + 0.25);
+      
+      // 爆炸噪声
+      const bufferSize = audioCtx.sampleRate * 0.3;
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.1));
+      }
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buffer;
+      const noiseGain = audioCtx.createGain();
+      const noiseFilter = audioCtx.createBiquadFilter();
+      noiseFilter.type = 'lowpass';
+      noiseFilter.frequency.setValueAtTime(1000, now);
+      noiseFilter.frequency.exponentialRampToValueAtTime(200, now + 0.3);
+      noiseGain.gain.setValueAtTime(0.2, now);
+      noiseGain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+      noise.connect(noiseFilter);
+      noiseFilter.connect(noiseGain);
+      noiseGain.connect(audioCtx.destination);
+      noise.start(now);
+    }
+    
+    // 摧毁方块音效
+    function playBlockSound(now) {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(600, now);
+      osc.frequency.exponentialRampToValueAtTime(100, now + 0.15);
+      
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+      
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      
+      osc.start(now);
+      osc.stop(now + 0.15);
+    }
+    
+    // 关卡完成音效
+    function playLevelCompleteSound(now) {
+      const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+      notes.forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.15);
+        gain.gain.setValueAtTime(0.15, now + i * 0.15);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.15 + 0.3);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + i * 0.15);
+        osc.stop(now + i * 0.15 + 0.3);
+      });
+    }
+    
+    // 游戏结束音效
+    function playGameOverSound(now) {
+      const notes = [392, 349.23, 329.63, 261.63]; // G4, F4, E4, C4
+      notes.forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, now + i * 0.25);
+        gain.gain.setValueAtTime(0.1, now + i * 0.25);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.25 + 0.4);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + i * 0.25);
+        osc.stop(now + i * 0.25 + 0.4);
+      });
+    }
+    
+    // 获得奖励音效
+    function playBonusSound(now) {
+      const notes = [880, 1108.73, 1318.51]; // A5, C#6, E6
+      notes.forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.08);
+        gain.gain.setValueAtTime(0.12, now + i * 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.08 + 0.2);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + i * 0.08);
+        osc.stop(now + i * 0.08 + 0.2);
+      });
+    }
+    
+    // 停止背景音乐
+    function stopBgMusic() {
+      bgMusicOscillators.forEach(osc => {
+        try { osc.stop(); } catch(e) {}
+      });
+      bgMusicOscillators = [];
+      isBgMusicPlaying = false;
+    }
+    
+    // 各关卡背景音乐风格
+    const bgMusicStyles = [
+      { name: '草原', baseFreq: 220, notes: [220, 277.18, 329.63, 277.18], tempo: 0.5 }, // 关卡1：轻松草原
+      { name: '森林', baseFreq: 262, notes: [262, 329.63, 392, 329.63], tempo: 0.4 }, // 关卡2：森林探险
+      { name: '峡谷', baseFreq: 147, notes: [147, 175, 220, 175], tempo: 0.35 }, // 关卡3：峡谷冒险
+      { name: '冰雪', baseFreq: 294, notes: [294, 370, 440, 370], tempo: 0.45 }, // 关卡4：冰雪世界
+      { name: '火山', baseFreq: 175, notes: [175, 220, 262, 220], tempo: 0.3 }, // 关卡5：火山熔岩
+      { name: 'Boss战', baseFreq: 98, notes: [98, 123, 147, 98], tempo: 0.25 } // 关卡6：最终Boss
+    ];
+    
+    // 播放背景音乐（根据关卡）
+    function playBgMusic(levelNum) {
+      if (isMuted || !audioCtx) return;
+      
+      stopBgMusic();
+      
+      const style = bgMusicStyles[levelNum - 1] || bgMusicStyles[0];
+      bgMusicGain = audioCtx.createGain();
+      bgMusicGain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      bgMusicGain.connect(audioCtx.destination);
+      
+      let noteIndex = 0;
+      const playNextNote = () => {
+        if (!isBgMusicPlaying) return;
+        
+        const freq = style.notes[noteIndex % style.notes.length];
+        noteIndex++;
+        
+        // 主旋律
+        const osc1 = audioCtx.createOscillator();
+        osc1.type = levelNum === 10 ? 'sawtooth' : 'sine';
+        osc1.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        
+        // 和声
+        const osc2 = audioCtx.createOscillator();
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(freq * 1.5, audioCtx.currentTime);
+        
+        const noteGain = audioCtx.createGain();
+        noteGain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+        noteGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + style.tempo * 0.8);
+        
+        const noteGain2 = audioCtx.createGain();
+        noteGain2.gain.setValueAtTime(0.02, audioCtx.currentTime);
+        noteGain2.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + style.tempo * 0.6);
+        
+        osc1.connect(noteGain);
+        osc2.connect(noteGain2);
+        noteGain.connect(bgMusicGain);
+        noteGain2.connect(bgMusicGain);
+        
+        osc1.start();
+        osc2.start();
+        osc1.stop(audioCtx.currentTime + style.tempo);
+        osc2.stop(audioCtx.currentTime + style.tempo);
+        
+        bgMusicOscillators.push(osc1, osc2);
+        
+        // Boss关卡添加低频背景
+        if (levelNum === 10) {
+          const bassOsc = audioCtx.createOscillator();
+          bassOsc.type = 'sine';
+          bassOsc.frequency.setValueAtTime(49, audioCtx.currentTime);
+          const bassGain = audioCtx.createGain();
+          bassGain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+          bassGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + style.tempo * 2);
+          bassOsc.connect(bassGain);
+          bassGain.connect(bgMusicGain);
+          bassOsc.start();
+          bassOsc.stop(audioCtx.currentTime + style.tempo * 2);
+          bgMusicOscillators.push(bassOsc);
+        }
+        
+        setTimeout(playNextNote, style.tempo * 1000);
+      };
+      
+      isBgMusicPlaying = true;
+      playNextNote();
+    }
+    
+    // 切换静音
+    function toggleMute() {
+      isMuted = !isMuted;
+      if (isMuted) {
+        stopBgMusic();
+      } else if (gameState === 'playing') {
+        playBgMusic(level);
+      }
+      // 更新按钮图标
+      document.getElementById('muteBtn').textContent = isMuted ? '🔇 静音' : '🔊 音效';
+      return isMuted;
+    }
+    
+    // 游戏对象
+    let birds = [];
+    let pigs = [];
+    let blocks = [];
+    let debris = [];
+    let balloons = []; // 黄色气球（第5只黄鸡击中猪后释放，向上飘走清除方块）
+    let currentBird = null;
+    let isDragging = false;
+    
+    // 关卡配置（5关难度递增）
+    const levels = [
+      { // 第1关 - 入门：3只猪，单层简单防御
+        pigs: [
+          { x: 680, y: 490, r: 25 },
+          { x: 750, y: 490, r: 25 },
+          { x: 715, y: 430, r: 20 }
+        ],
+        blocks: [
+          { x: 630, y: 500, w: 30, h: 100, type: 'wood' },
+          { x: 700, y: 500, w: 30, h: 100, type: 'wood' },
+          { x: 665, y: 410, w: 100, h: 20, type: 'wood' },
+          { x: 800, y: 500, w: 30, h: 100, type: 'stone' }
+        ]
+      },
+      { // 第2关 - 基础：4只猪，双列防御，少量石头
+        pigs: [
+          { x: 600, y: 490, r: 25 },
+          { x: 680, y: 490, r: 25 },
+          { x: 770, y: 490, r: 25 },
+          { x: 640, y: 390, r: 20 }
+        ],
+        blocks: [
+          { x: 560, y: 500, w: 30, h: 100, type: 'wood' },
+          { x: 640, y: 500, w: 30, h: 100, type: 'wood' },
+          { x: 720, y: 500, w: 30, h: 100, type: 'stone' },
+          { x: 810, y: 500, w: 30, h: 100, type: 'wood' },
+          { x: 585, y: 410, w: 150, h: 20, type: 'wood' },
+          { x: 735, y: 410, w: 120, h: 20, type: 'wood' }
+        ]
+      },
+      { // 第3关 - 进阶：5只猪，双层防御结构
+        pigs: [
+          { x: 580, y: 490, r: 25 },
+          { x: 660, y: 490, r: 25 },
+          { x: 740, y: 490, r: 25 },
+          { x: 620, y: 390, r: 20 },
+          { x: 700, y: 390, r: 20 }
+        ],
+        blocks: [
+          { x: 540, y: 500, w: 30, h: 100, type: 'stone' },
+          { x: 620, y: 500, w: 30, h: 100, type: 'wood' },
+          { x: 700, y: 500, w: 30, h: 100, type: 'wood' },
+          { x: 780, y: 500, w: 30, h: 100, type: 'wood' },
+          { x: 860, y: 500, w: 30, h: 100, type: 'stone' },
+          { x: 565, y: 410, w: 150, h: 20, type: 'stone' },
+          { x: 705, y: 410, w: 150, h: 20, type: 'wood' },
+          // 第二层小塔
+          { x: 580, y: 320, w: 30, h: 90, type: 'wood' },
+          { x: 660, y: 320, w: 30, h: 90, type: 'wood' },
+          { x: 605, y: 240, w: 140, h: 20, type: 'wood' }
+        ]
+      },
+      { // 第4关 - 困难：6只猪，三层石木混构防御，猪分三层分布
+        pigs: [
+          { x: 560, y: 490, r: 25 },
+          { x: 640, y: 490, r: 25 },
+          { x: 720, y: 490, r: 25 },
+          { x: 800, y: 490, r: 25 },
+          { x: 680, y: 360, r: 20 },
+          { x: 680, y: 230, r: 20 }
+        ],
+        blocks: [
+          { x: 520, y: 500, w: 30, h: 100, type: 'stone' },
+          { x: 600, y: 500, w: 30, h: 100, type: 'wood' },
+          { x: 680, y: 500, w: 30, h: 100, type: 'stone' },
+          { x: 760, y: 500, w: 30, h: 100, type: 'wood' },
+          { x: 840, y: 500, w: 30, h: 100, type: 'stone' },
+          { x: 545, y: 410, w: 140, h: 20, type: 'wood' },
+          { x: 705, y: 410, w: 170, h: 20, type: 'stone' },
+          // 第二层
+          { x: 620, y: 330, w: 30, h: 80, type: 'wood' },
+          { x: 720, y: 330, w: 30, h: 80, type: 'stone' },
+          { x: 635, y: 260, w: 140, h: 20, type: 'wood' },
+          // 第三层
+          { x: 650, y: 190, w: 30, h: 70, type: 'wood' },
+          { x: 710, y: 190, w: 30, h: 70, type: 'wood' },
+          { x: 665, y: 130, w: 130, h: 20, type: 'stone' }
+        ]
+      },
+      { // 第5关 - 地狱：8只猪超复杂堡垒，多层石头+高层猪+分散布置，通关最困难
+        pigs: [
+          { x: 540, y: 490, r: 25 },
+          { x: 620, y: 490, r: 25 },
+          { x: 700, y: 490, r: 25 },
+          { x: 780, y: 490, r: 25 },
+          { x: 850, y: 490, r: 25 },
+          { x: 660, y: 360, r: 20 },
+          { x: 760, y: 360, r: 20 },
+          { x: 710, y: 200, r: 20 }
+        ],
+        blocks: [
+          // 底层（5列）
+          { x: 500, y: 500, w: 30, h: 100, type: 'stone' },
+          { x: 580, y: 500, w: 30, h: 100, type: 'stone' },
+          { x: 660, y: 500, w: 30, h: 100, type: 'stone' },
+          { x: 740, y: 500, w: 30, h: 100, type: 'wood' },
+          { x: 820, y: 500, w: 30, h: 100, type: 'stone' },
+          { x: 880, y: 500, w: 20, h: 100, type: 'stone' },
+          // 底层横梁
+          { x: 515, y: 410, w: 160, h: 20, type: 'wood' },
+          { x: 675, y: 410, w: 160, h: 20, type: 'stone' },
+          { x: 825, y: 410, w: 80, h: 20, type: 'wood' },
+          // 第二层
+          { x: 560, y: 330, w: 30, h: 80, type: 'wood' },
+          { x: 640, y: 330, w: 30, h: 80, type: 'stone' },
+          { x: 720, y: 330, w: 30, h: 80, type: 'stone' },
+          { x: 800, y: 330, w: 30, h: 80, type: 'wood' },
+          // 第二层横梁
+          { x: 555, y: 260, w: 150, h: 20, type: 'stone' },
+          { x: 715, y: 260, w: 150, h: 20, type: 'wood' },
+          // 第三层
+          { x: 620, y: 190, w: 30, h: 70, type: 'wood' },
+          { x: 700, y: 190, w: 30, h: 70, type: 'wood' },
+          { x: 780, y: 190, w: 30, h: 70, type: 'wood' },
+          // 第三层顶横梁
+          { x: 605, y: 130, w: 220, h: 20, type: 'stone' },
+          // 最顶端尖塔
+          { x: 680, y: 70, w: 30, h: 60, type: 'wood' },
+          { x: 720, y: 70, w: 30, h: 60, type: 'wood' },
+          { x: 665, y: 20, w: 130, h: 20, type: 'stone' }
+        ]
+      },
+      { // 第6关 - 现代社会时代：高楼大厦，猪藏身楼内且能走动（难度降低版）
+        pigs: [
+          // 底层：3只猪左右巡逻（数量减半，移动更慢）
+          { x: 480, y: 490, r: 22, moving: true, vx: 0.5, rangeMin: 440, rangeMax: 540 },
+          { x: 680, y: 490, r: 22, moving: true, vx: -0.4, rangeMin: 640, rangeMax: 740 },
+          { x: 840, y: 490, r: 22, moving: false },
+          // 中层：1只猪
+          { x: 660, y: 360, r: 20, moving: true, vx: 0.4, rangeMin: 630, rangeMax: 710 },
+          // 顶层：1只静态猪（代替原来3只高空猪）
+          { x: 660, y: 200, r: 18, moving: false }
+        ],
+        blocks: [
+          // 楼房1（左侧）- 简化为3层矮楼（移除上面2层，降低高度）
+          { x: 420, y: 400, w: 40, h: 140, type: 'stone' },
+          { x: 420, y: 270, w: 40, h: 30, type: 'stone' },
+          { x: 420, y: 200, w: 40, h: 30, type: 'wood' },
+          // 楼房2（中央）- 3层（原为6层，减为3层降低阻碍）
+          { x: 630, y: 400, w: 60, h: 140, type: 'stone' },
+          { x: 630, y: 270, w: 60, h: 30, type: 'stone' },
+          { x: 630, y: 200, w: 60, h: 30, type: 'wood' },
+          // 楼房3（右侧）- 3层（去掉最右楼房5）
+          { x: 800, y: 400, w: 50, h: 140, type: 'stone' },
+          { x: 800, y: 270, w: 50, h: 30, type: 'stone' },
+          { x: 800, y: 200, w: 50, h: 30, type: 'wood' },
+          // 底层连接墙（只保留中间一段，减少阻碍）
+          { x: 580, y: 510, w: 130, h: 20, type: 'wood' }
+        ]
+      },
+      { // 第7关 - 天空之城：飞船上的猪，飞船和猪都快速移动
+        pigs: [
+          // 飞船1 底层（大飞船 左）：猪快速左右巡逻
+          { x: 460, y: 470, r: 20, moving: true, vx: 1.5, rangeMin: 430, rangeMax: 520, shipId: 1 },
+          // 飞船2 底层（中飞船 中）
+          { x: 660, y: 420, r: 20, moving: true, vx: -1.3, rangeMin: 620, rangeMax: 720, shipId: 2 },
+          // 飞船3 底层（大飞船 右）
+          { x: 810, y: 470, r: 20, moving: true, vx: 1.4, rangeMin: 780, rangeMax: 870, shipId: 3 },
+          // 飞船2 顶层
+          { x: 660, y: 310, r: 18, moving: true, vx: 1.2, rangeMin: 620, rangeMax: 720, shipId: 2 },
+          // 飞船1 顶层
+          { x: 470, y: 340, r: 18, moving: true, vx: -1.1, rangeMin: 440, rangeMax: 520, shipId: 1 },
+          // 飞船3 顶层
+          //{ x: 820, y: 340, r: 18, moving: true, vx: 1.0, rangeMin: 780, rangeMax: 870, shipId: 3 },
+          // 小型飞艇（高空）
+          { x: 580, y: 180, r: 16, moving: true, vx: 2.0, rangeMin: 520, rangeMax: 660, shipId: 4 },
+          //{ x: 740, y: 180, r: 16, moving: true, vx: -1.8, rangeMin: 680, rangeMax: 820, shipId: 5 },
+          // 超级高空飞船（终极猪）
+          //{ x: 670, y: 70, r: 16, moving: true, vx: 2.5, rangeMin: 600, rangeMax: 760, shipId: 6 }
+        ],
+        blocks: [
+          // ============ 飞船1 左侧（大型双体飞船） ============
+          // 主船身
+          { x: 400, y: 490, w: 160, h: 20, type: 'stone' },
+          { x: 400, y: 450, w: 30, h: 40, type: 'wood' },
+          { x: 530, y: 450, w: 30, h: 40, type: 'wood' },
+          { x: 430, y: 440, w: 100, h: 15, type: 'stone' },
+          // 顶层甲板
+          { x: 430, y: 360, w: 100, h: 15, type: 'stone' },
+          { x: 430, y: 360, w: 15, h: 110, type: 'wood' },
+          { x: 515, y: 360, w: 15, h: 110, type: 'wood' },
+          // 气球部分
+          { x: 445, y: 260, w: 70, h: 90, type: 'wood' },
+
+          // ============ 飞船2 中间（中型指挥舰） ============
+          { x: 600, y: 440, w: 140, h: 18, type: 'stone' },
+          { x: 600, y: 400, w: 25, h: 40, type: 'wood' },
+          { x: 715, y: 400, w: 25, h: 40, type: 'wood' },
+          { x: 625, y: 390, w: 90, h: 15, type: 'stone' },
+          // 塔台
+          { x: 625, y: 330, w: 90, h: 15, type: 'stone' },
+          { x: 625, y: 330, w: 12, h: 80, type: 'wood' },
+          { x: 703, y: 330, w: 12, h: 80, type: 'wood' },
+          { x: 637, y: 250, w: 66, h: 80, type: 'wood' },
+
+          // ============ 飞船3 右侧（大型双体飞船） ============
+          { x: 750, y: 490, w: 160, h: 20, type: 'stone' },
+          { x: 750, y: 450, w: 30, h: 40, type: 'wood' },
+          { x: 880, y: 450, w: 30, h: 40, type: 'wood' },
+          { x: 780, y: 440, w: 100, h: 15, type: 'stone' },
+          // 顶层甲板
+          { x: 780, y: 360, w: 100, h: 15, type: 'stone' },
+          { x: 780, y: 360, w: 15, h: 110, type: 'wood' },
+          { x: 865, y: 360, w: 15, h: 110, type: 'wood' },
+          { x: 795, y: 260, w: 70, h: 90, type: 'wood' },
+
+          // ============ 小型飞艇 2个 ============
+          // 飞艇4
+          { x: 555, y: 200, w: 50, h: 10, type: 'stone' },
+          { x: 555, y: 200, w: 50, h: 40, type: 'wood' },
+          // 飞艇5
+          { x: 715, y: 200, w: 50, h: 10, type: 'stone' },
+          { x: 715, y: 200, w: 50, h: 40, type: 'wood' },
+
+          // ============ 高空终极飞船 ============
+          { x: 635, y: 90, w: 70, h: 12, type: 'stone' },
+          { x: 635, y: 90, w: 70, h: 50, type: 'wood' }
+        ]
+      },
+      { // 第8关 - 星际争霸时代：猪躲在火箭和宇宙飞船里
+        pigs: [
+          // 火箭1（左侧）里的猪
+          { x: 440, y: 270, r: 18, moving: false, shipId: 1 },
+          // 大型宇宙母舰（中央）底层：2只缓慢移动的猪
+          { x: 620, y: 410, r: 22, moving: true, vx: 0.4, rangeMin: 580, rangeMax: 670, shipId: 2 },
+          { x: 700, y: 410, r: 22, moving: true, vx: -0.3, rangeMin: 670, rangeMax: 760, shipId: 2 },
+          // 母舰顶仓
+          { x: 670, y: 260, r: 18, moving: false, shipId: 2 },
+          // 右侧太空战机舱
+          { x: 840, y: 340, r: 20, moving: true, vx: 0.5, rangeMin: 810, rangeMax: 880, shipId: 3 },
+          // 高空卫星站（终极区）
+          { x: 370, y: 110, r: 16, moving: false, shipId: 4 }
+        ],
+        blocks: [
+          // ============ 火箭1（左侧）：瘦长型火箭 ============
+          // 箭身（主体）
+          { x: 420, y: 280, w: 40, h: 260, type: 'iron' },
+          // 火箭头（锥体部分用方块代替）
+          { x: 420, y: 240, w: 40, h: 40, type: 'iron' },
+          { x: 428, y: 210, w: 24, h: 30, type: 'stone' },
+          // 尾翼
+          { x: 400, y: 510, w: 20, h: 30, type: 'wood' },
+          { x: 460, y: 510, w: 20, h: 30, type: 'wood' },
+          // 发射台
+          { x: 390, y: 540, w: 100, h: 10, type: 'stone' },
+          // 火箭窗口（给猪挡箭的遮罩，木头=可打穿）
+          { x: 425, y: 290, w: 30, h: 30, type: 'wood' },
+
+          // ============ 宇宙母舰（中央）：横向大型飞船 ============
+          // 主甲板（机身）
+          { x: 560, y: 430, w: 220, h: 110, type: 'stone' },
+          // 机首
+          { x: 530, y: 450, w: 30, h: 70, type: 'stone' },
+          // 机尾
+          { x: 780, y: 450, w: 30, h: 70, type: 'stone' },
+          // 舰桥（顶部塔台）
+          { x: 640, y: 350, w: 80, h: 80, type: 'stone' },
+          { x: 655, y: 290, w: 50, h: 60, type: 'wood' },
+          // 引擎喷口（底部装饰，木头）
+          { x: 580, y: 540, w: 30, h: 10, type: 'wood' },
+          { x: 640, y: 540, w: 40, h: 10, type: 'wood' },
+          { x: 720, y: 540, w: 30, h: 10, type: 'wood' },
+
+          // ============ 太空战机（右侧）：小型战斗机 ============
+          { x: 810, y: 360, w: 80, h: 50, type: 'stone' },
+          // 机翼
+          { x: 790, y: 370, w: 20, h: 30, type: 'wood' },
+          { x: 890, y: 370, w: 20, h: 30, type: 'wood' },
+          // 驾驶舱玻璃
+          { x: 825, y: 345, w: 50, h: 20, type: 'wood' },
+
+          // ============ 高空卫星空间站 ============
+          { x: 630, y: 120, w: 80, h: 30, type: 'stone' },
+          // 太阳能电池板
+          { x: 585, y: 125, w: 45, h: 20, type: 'wood' },
+          { x: 710, y: 125, w: 45, h: 20, type: 'wood' },
+          // 卫星天线
+          { x: 660, y: 95, w: 20, h: 25, type: 'wood' }
+        ]
+      },
+      { // 第9关 - 未来时代：高楼林立，霓虹灯闪烁的未来都市
+        pigs: [
+          // 巨型摩天楼顶端的猪
+          { x: 500, y: 130, r: 16, moving: false },
+          // 智能建筑中层的猪
+          { x: 620, y: 230, r: 18, moving: false },
+          // 悬浮平台上的猪
+          { x: 720, y: 320, r: 17, moving: true, vx: 0.3, rangeMin: 680, rangeMax: 780 },
+          // 底层高科技猪
+          { x: 480, y: 400, r: 20, moving: false },
+          { x: 580, y: 420, r: 20, moving: true, vx: 0.4, rangeMin: 540, rangeMax: 640 },
+          // 能量塔旁的猪
+          { x: 800, y: 380, r: 18, moving: false }
+        ],
+        blocks: [
+          // ============ 未来都市摩天楼 ============
+          // 主楼 - 玻璃幕墙
+          { x: 460, y: 150, w: 80, h: 350, type: 'glass' },
+          { x: 470, y: 160, w: 60, h: 340, type: 'glass' },
+          // 主楼顶部的能量收集器
+          { x: 475, y: 120, w: 50, h: 30, type: 'iron' },
+          { x: 485, y: 90, w: 30, h: 30, type: 'stone' },
+          
+          // ============ 智能建筑群 ============
+          // 智能塔1
+          { x: 590, y: 250, w: 60, h: 280, type: 'glass' },
+          { x: 595, y: 260, w: 50, h: 270, type: 'glass' },
+          // 智能塔1顶部
+          { x: 600, y: 220, w: 40, h: 30, type: 'iron' },
+          
+          // 智能塔2
+          { x: 660, y: 300, w: 50, h: 230, type: 'glass' },
+          { x: 665, y: 310, w: 40, h: 220, type: 'glass' },
+          
+          // ============ 悬浮平台 ============
+          { x: 690, y: 340, w: 70, h: 20, type: 'iron' },
+          { x: 700, y: 360, w: 50, h: 15, type: 'stone' },
+          
+          // ============ 能量塔 ============
+          { x: 780, y: 400, w: 40, h: 150, type: 'iron' },
+          { x: 785, y: 380, w: 30, h: 20, type: 'stone' },
+          // 能量球
+          { x: 800, y: 370, w: 30, h: 30, type: 'glass' },
+          
+          // ============ 底层防护墙 ============
+          { x: 430, y: 490, w: 200, h: 60, type: 'glass' },
+          { x: 440, y: 500, w: 180, h: 50, type: 'glass' },
+          
+          // ============ 地面连接通道 ============
+          { x: 550, y: 480, w: 100, h: 30, type: 'iron' },
+          { x: 700, y: 490, w: 80, h: 25, type: 'iron' }
+        ]
+      },
+      { // 第10关 - 最终Boss：巨型猪Boss战
+        isBossLevel: true,
+        bossHP: 1000,
+        bossMaxHP: 1000,
+        bossSpawnInterval: 10000, // 每10秒生成一只护盾小猪
+        lastBossSpawn: 0,
+        shieldPigs: [],
+        // Boss移动参数（上下左右自由移动）
+        bossX: 650,  // Boss当前X位置
+        bossY: 280,  // Boss当前Y位置
+        bossVX: 1.5,   // Boss水平速度
+        bossVY: 1.5, // Boss垂直速度
+        bossMinX: 380,
+        bossMaxX: 880,
+        bossMinY: 200,
+        bossMaxY: 550,
+        pigs: [],
+        blocks: [
+          // ============ Boss平台 ============
+          // Boss主平台
+          { x: 550, y: 350, w: 200, h: 30, type: 'iron' },
+          // 平台支柱
+          { x: 560, y: 380, w: 30, h: 150, type: 'iron' },
+          { x: 710, y: 380, w: 30, h: 150, type: 'iron' },
+          // 底座
+          { x: 530, y: 520, w: 240, h: 30, type: 'stone' },
+          
+          // ============ 防护盾发生器（需要先破坏才能伤到Boss） ============
+          // 左护盾塔
+          { x: 500, y: 280, w: 40, h: 80, type: 'glass' },
+          { x: 505, y: 290, w: 30, h: 60, type: 'glass' },
+          // 右护盾塔
+          { x: 760, y: 280, w: 40, h: 80, type: 'glass' },
+          { x: 765, y: 290, w: 30, h: 60, type: 'glass' },
+          
+          // ============ 弹药补给区 ============
+          // 左侧弹药箱
+          { x: 420, y: 480, w: 50, h: 40, type: 'wood' },
+          { x: 430, y: 450, w: 30, h: 30, type: 'wood' },
+          // 右侧弹药箱
+          { x: 830, y: 480, w: 50, h: 40, type: 'wood' },
+          { x: 840, y: 450, w: 30, h: 30, type: 'wood' }
+        ]
+      }
+    ];
+    
+    // 初始化
+    function init() {
+      canvas = document.getElementById('gameCanvas');
+      ctx = canvas.getContext('2d');
+      
+      // 事件监听
+      canvas.addEventListener('mousedown', onMouseDown);
+      canvas.addEventListener('mousemove', onMouseMove);
+      canvas.addEventListener('mouseup', onMouseUp);
+      canvas.addEventListener('mouseleave', onMouseUp);
+      
+      // 触摸支持
+      canvas.addEventListener('touchstart', onTouchStart, { passive: false });
+      canvas.addEventListener('touchmove', onTouchMove, { passive: false });
+      canvas.addEventListener('touchend', onTouchEnd, { passive: false });
+      
+      updateUI();
+      draw();
+    }
+    
+    // 开始游戏
+    function startGame() {
+      initAudio(); // 初始化音频
+      score = 0;
+      level = 1;
+      gameState = 'playing';
+      document.getElementById('startOverlay').classList.add('hidden');
+      document.getElementById('resultOverlay').classList.add('hidden');
+      loadLevel(level);
+      playBgMusic(level); // 播放关卡背景音乐
+      gameLoop();
+    }
+    
+    // 重新开始
+    function restartGame() {
+      initAudio(); // 初始化音频
+      score = 0;
+      gameState = 'playing';
+      document.getElementById('startOverlay').classList.add('hidden');
+      document.getElementById('resultOverlay').classList.add('hidden');
+      loadLevel(level);
+      playBgMusic(level); // 播放背景音乐
+      if (!window.gameRunning) {
+        gameLoop();
+      }
+    }
+    
+    // 加载关卡
+    function loadLevel(lvl) {
+      level = Math.min(Math.max(lvl, 1), levels.length); // 同步更新当前关卡
+      const idx = level - 1;
+      const lvlData = levels[idx];
+      
+      // 确保pigs和blocks数组存在，防止undefined错误
+      pigs = (lvlData.pigs || []).map(p => ({ ...p, rotation: 0, vy: 0, _supported: false }));
+      blocks = (lvlData.blocks || []).map(b => ({ ...b, rotation: 0, health: b.type === 'stone' ? 3 : 1 }));
+      birds = [];
+      debris = [];
+      balloons = []; // 清空气球
+      window._L7_blockInitOffsets = null; // 重置 L7 方块偏移缓存
+      window._blackHole = null; // 重置黑洞特效
+      window._pigHitsThisBird = 0; // 重置当前太空鸡击猪计数
+      
+      // 第10关Boss战有100只小鸟，其他关卡7只
+      birdsRemaining = (lvlData.isBossLevel) ? 100 : 7;
+      launchCount = 0;
+      bonusBirdType = Math.random() < 0.5 ? 'red' : 'blue'; // 预生成第4只奖励鸟的颜色
+      
+      // 重置Boss相关变量（第10关）
+      if (lvlData.isBossLevel) {
+        lvlData.bossHP = lvlData.bossMaxHP; // 重置Boss血量
+        lvlData.shieldPigs = []; // 清空护盾猪
+        lvlData.lastBossSpawn = 0; // 重置Boss召唤计时
+      }
+      
+      prepareNextBird();
+      updateUI();
+    }
+    
+    // 准备下一只小鸟
+    function prepareNextBird() {
+      if (birdsRemaining > 0) {
+        // launchCount：0=红, 1=蓝, 2=绿, 3=第4只随机奖励, 4=第5只黄气球鸡, 5=第6只炸弹鸡, 6=第7只太空鸡
+        // 第10关Boss战：100只小鸟，类型循环出现
+        const currentLevel = levels[level - 1];
+        const isBossLevel = currentLevel && currentLevel.isBossLevel;
+        
+        let birdType;
+        if (isBossLevel) {
+          // Boss战：100只小鸟循环出现（红、蓝、绿、黄、气球、炸弹、太空）
+          const birdTypes = ['red', 'blue', 'green', 'yellow', 'bomb', 'space'];
+          const cycleCount = Math.floor(launchCount / birdTypes.length);
+          const typeIndex = launchCount % birdTypes.length;
+          birdType = birdTypes[typeIndex];
+          // 太空鸡发射时重置击猪计数
+          if (birdType === 'space') {
+            window._pigHitsThisBird = 0;
+          }
+        } else {
+          // 普通关卡：7只特定小鸟
+          if (launchCount === 0) {
+            birdType = 'red';
+          } else if (launchCount === 1) {
+            birdType = 'blue';
+          } else if (launchCount === 2) {
+            birdType = 'green';
+          } else if (launchCount === 3) {
+            birdType = bonusBirdType;
+          } else if (launchCount === 4) {
+            birdType = 'yellow';
+          } else if (launchCount === 5) {
+            birdType = 'bomb';
+          } else {
+            birdType = 'space';
+            window._pigHitsThisBird = 0;
+          }
+        }
+        currentBird = {
+          x: SLING_X,
+          y: SLING_Y,
+          r: 20,
+          vx: 0, vy: 0,
+          launched: false,
+          stopped: false,
+          rotation: 0,
+          type: birdType,
+          splitLevel: 0, // 分身层级：0=原始鸟，1=第一次分身，2=第二次分身（不再分身）
+          hasSplit: false // 是否已分过身
+        };
+      } else {
+        currentBird = null;
+      }
+    }
+    
+    // 游戏循环
+    function gameLoop() {
+      window.gameRunning = true;
+      update();
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+    
+    // 更新
+    function update() {
+      if (gameState !== 'playing') return;
+      
+      // 更新飞行的小鸟
+      birds.forEach((bird, idx) => {
+        if (bird.launched && !bird.stopped) {
+          bird.vx *= FRICTION;
+          bird.vy *= FRICTION;
+          bird.x += bird.vx;
+          bird.y += bird.vy;
+          bird.vy += GRAVITY;
+          bird.rotation += bird.vx * 0.02;
+          
+          // 地面碰撞
+          if (bird.y > GROUND_Y) {
+            bird.y = GROUND_Y;
+            bird.vy *= -BOUNCE;
+            bird.vx *= 0.8;
+            if (Math.abs(bird.vy) < 2) bird.stopped = true;
+          }
+          
+          // 左右边界
+          if (bird.x < 0 || bird.x > WIDTH) bird.stopped = true;
+          
+          // 方块碰撞
+          blocks.forEach((block, bIdx) => {
+            if (checkCollision(bird, block)) {
+              handleBlockCollision(bird, block, bIdx);
+            }
+          });
+          
+          // 猪碰撞（从后往前遍历，避免splice导致索引问题）
+          for (let pIdx = pigs.length - 1; pIdx >= 0; pIdx--) {
+            const pig = pigs[pIdx];
+            const dist = Math.hypot(bird.x - pig.x, bird.y - pig.y);
+            if (dist < bird.r + pig.r) {
+              // ====== 太空鸡（space）：累计击猪数>=2 => 召唤黑洞 ======
+              if (bird.type === 'space') {
+                window._pigHitsThisBird = (window._pigHitsThisBird || 0) + 1;
+                if (window._pigHitsThisBird >= 2 && !window._blackHole) {
+                  // 以当前击中位置为中心生成黑洞漩涡
+                  window._blackHole = {
+                    x: pig.x,
+                    y: pig.y,
+                    age: 0,
+                    maxAge: 200, // 约3.3秒生命周期
+                    radius: 0,
+                    maxRadius: 200
+                  };
+                }
+              }
+              // 黄色气球鸡：击中猪后释放3个黄色气球，向上飘走清除方块
+              if (bird.type === 'yellow' && !bird.hasSplit) {
+                bird.hasSplit = true; // 标记已触发，防止重复
+                createDebris(pig.x, pig.y, pig.r, '#81c784');
+                pigs.splice(pIdx, 1);
+                score += 5000;
+                playSound('hitPig'); // 播放猪叫声
+                // 释放3个黄色气球，向不同方向飘起
+                for (let b = 0; b < 3; b++) {
+                  const offset = (b - 1) * 30; // -30, 0, +30 水平偏移
+                  balloons.push({
+                    x: pig.x + offset,
+                    y: pig.y,
+                    r: 18,
+                    vx: offset * 0.05, // 轻微水平漂移
+                    vy: -2.5 - Math.random() * 1.5, // 向上飘
+                    rotation: 0,
+                    age: 0,
+                    maxAge: 360 // 6秒生命周期
+                  });
+                }
+                createDebris(bird.x, bird.y, 30, '#ffeb3b');
+              }
+              // 炸弹鸡（黑黄）：击猪后发生大爆炸，清除周围方块/猪，产生向外弹射
+              else if (bird.type === 'bomb' && !bird.hasSplit) {
+                bird.hasSplit = true;
+                const bx = pig.x, by = pig.y;
+                const bombRadius = 130; // 爆炸半径
+                playSound('hitBoss'); // 播放爆炸音效
+                // 第一重：清除所有范围内的猪
+                for (let pi = pigs.length - 1; pi >= 0; pi--) {
+                  const tpig = pigs[pi];
+                  const adist = Math.hypot(bx - tpig.x, by - tpig.y);
+                  if (adist < bombRadius) {
+                    score += 6000;
+                    createDebris(tpig.x, tpig.y, tpig.r, '#81c784');
+                    pigs.splice(pi, 1);
+                  }
+                }
+                // 第二重：清除所有范围内的方块（弹射清除）
+                for (let bi = blocks.length - 1; bi >= 0; bi--) {
+                  const blk = blocks[bi];
+                  const cx = blk.x + blk.w/2, cy = blk.y + blk.h/2;
+                  const adist = Math.hypot(bx - cx, by - cy);
+                  if (adist < bombRadius) {
+                    // 弹射效应：给碎片一个向外的加速度
+                    createDebris(cx, cy, Math.max(blk.w, blk.h)/1.5, blk.color);
+                    blocks.splice(bi, 1);
+                    score += 2000;
+                  }
+                }
+                // 视觉效果：大量爆炸碎片（从中心360度向外）
+                const debrisCount = 32;
+                for (let d = 0; d < debrisCount; d++) {
+                  const angle = (Math.PI * 2 * d) / debrisCount;
+                  const speed = 5 + Math.random() * 6;
+                  const size = 6 + Math.random() * 10;
+                  const colors = ['#ff6b35', '#ffc300', '#ffeb3b', '#ff3d00', '#ff9800'];
+                  const col = colors[d % colors.length];
+                  debris.push({
+                    x: bx, y: by,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 3,
+                    w: size, h: size,
+                    rotation: 0,
+                    rotationSpeed: (Math.random() - 0.5) * 0.5,
+                    color: col
+                  });
+                }
+                // 爆炸冲击波（额外大范围的白/黄碎片，让视觉更有冲击力）
+                const shockCount = 20;
+                for (let s = 0; s < shockCount; s++) {
+                  const angle = (Math.PI * 2 * s) / shockCount + 0.1;
+                  const speed = 9 + Math.random() * 7;
+                  debris.push({
+                    x: bx, y: by,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    w: 4, h: 4,
+                    rotation: 0,
+                    rotationSpeed: (Math.random() - 0.5) * 0.8,
+                    color: s % 2 === 0 ? '#ffffff' : '#ffd54f'
+                  });
+                }
+              }
+              // 蓝色小鸟分身逻辑 + AOE伤害（最多2层分身：splitLevel 0->1->2）
+              else if (bird.type === 'blue' && !bird.hasSplit && bird.splitLevel < 2) {
+                bird.hasSplit = true;
+                // AOE 叠加伤害：对一定半径内的所有猪造成伤害，层级越深范围/伤害越大
+                const aoeRadius = 80 + bird.splitLevel * 40;
+                const aoeDamage = 3000 + bird.splitLevel * 2000;
+                // 从后往前遍历避免索引问题
+                for (let pi = pigs.length - 1; pi >= 0; pi--) {
+                  const tpig = pigs[pi];
+                  const adist = Math.hypot(bird.x - tpig.x, bird.y - tpig.y);
+                  if (adist < aoeRadius) {
+                    score += aoeDamage;
+                    createDebris(tpig.x, tpig.y, tpig.r, '#81c784');
+                    pigs.splice(pi, 1);
+                  }
+                }
+                // 产生3个分身体，从击中位置向不同方向飞散
+                const splitCount = 3;
+                const baseAngle = Math.atan2(bird.vy, bird.vx);
+                for (let s = 0; s < splitCount; s++) {
+                  // 沿飞行方向扇形散开（-45度、0度、+45度）
+                  const spreadAngle = (-Math.PI / 4) + (s * Math.PI / 4);
+                  const angle = baseAngle + spreadAngle;
+                  const speed = 9 + Math.random() * 5;
+                  const splitBird = {
+                    x: pig.x,
+                    y: pig.y,
+                    r: 16,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 3,
+                    launched: true,
+                    stopped: false,
+                    rotation: 0,
+                    type: 'blue',
+                    splitLevel: bird.splitLevel + 1,
+                    hasSplit: false
+                  };
+                  birds.push(splitBird);
+                }
+                // 创建蓝色分身特效碎片
+                createDebris(bird.x, bird.y, 30, '#4fc3f7');
+              } else {
+                // 普通碰撞（红色鸟或已达到最大分身层级的蓝色鸟）
+                createDebris(pig.x, pig.y, pig.r, '#81c784');
+                pigs.splice(pIdx, 1);
+                score += 5000;
+                playSound('hitPig'); // 播放猪叫声
+              }
+              
+              updateUI();
+              
+              if (pigs.length === 0) {
+                setTimeout(winLevel, 500);
+              }
+              // 一次只处理一次碰撞（避免同一只鸟连续触发多个分身）
+              break;
+            }
+          }
+        }
+      });
+      
+      // 更新碎片
+      debris.forEach((d, idx) => {
+        d.vy += GRAVITY * 0.5;
+        d.x += d.vx;
+        d.y += d.vy;
+        d.rotation += d.rotationSpeed;
+        if (d.y > HEIGHT) debris.splice(idx, 1);
+      });
+      
+      // 更新黄色气球（向上飘，清除方块）
+      for (let bi = balloons.length - 1; bi >= 0; bi--) {
+        const bal = balloons[bi];
+        bal.age++;
+        // 气球向上飘，带轻微左右摆动
+        bal.x += bal.vx + Math.sin(bal.age * 0.05) * 0.4;
+        bal.y += bal.vy;
+        bal.vy *= 0.995; // 缓慢减速但保持上升
+        bal.rotation = Math.sin(bal.age * 0.08) * 0.15;
+        
+        // 气球清除方块（碰到就清除）
+        for (let bk = blocks.length - 1; bk >= 0; bk--) {
+          const blk = blocks[bk];
+          if (bal.x + bal.r > blk.x && bal.x - bal.r < blk.x + blk.w &&
+              bal.y + bal.r > blk.y && bal.y - bal.r < blk.y + blk.h) {
+            // 清除方块（碎片特效）
+            createDebris(blk.x + blk.w/2, blk.y + blk.h/2, 15, blk.color);
+            blocks.splice(bk, 1);
+            score += 1500;
+          }
+        }
+        
+        // 气球飞出屏幕或超时则移除
+        if (bal.y < -50 || bal.age > bal.maxAge) {
+          balloons.splice(bi, 1);
+        }
+      }
+      
+      // ====== 黑洞更新：吸走所有猪 + 吞噬方块 ======
+      if (window._blackHole) {
+        const bh = window._blackHole;
+        bh.age++;
+        // 半径：前40帧膨胀到maxRadius，之后保持，最后收缩
+        if (bh.age < 40) {
+          bh.radius = bh.maxRadius * (bh.age / 40);
+        } else if (bh.age > bh.maxAge - 30) {
+          bh.radius = bh.maxRadius * Math.max(0, (bh.maxAge - bh.age) / 30);
+        } else {
+          bh.radius = bh.maxRadius;
+        }
+        const pull = Math.min(bh.radius, bh.maxRadius);
+        // 吸走猪：距离越近吸力越强，被吸入中心即清除
+        for (let pi = pigs.length - 1; pi >= 0; pi--) {
+          const tp = pigs[pi];
+          const dx = bh.x - tp.x;
+          const dy = bh.y - tp.y;
+          const d = Math.hypot(dx, dy);
+          if (d < pull + tp.r) {
+            if (d < 14) {
+              // 进入黑洞核心：被吞噬消失
+              score += 5000;
+              createDebris(tp.x, tp.y, tp.r, '#ce93d8');
+              pigs.splice(pi, 1);
+            } else {
+              // 漩涡式吸入：加速度朝中心 + 切向旋转力
+              const force = (pull - d) / pull * 2.2 + 0.5;
+              const ang = Math.atan2(dy, dx);
+              const tangAng = ang + Math.PI / 2;
+              tp.x += Math.cos(ang) * force * 2.8 + Math.cos(tangAng) * force * 1.5;
+              tp.y += Math.sin(ang) * force * 2.8 + Math.sin(tangAng) * force * 1.5;
+              tp.rotation = (tp.rotation || 0) + 0.25;
+              // 被吸入时缩小，视觉上像进入漩涡
+              tp._shrink = Math.max(0.15, (tp._shrink === undefined ? 1 : tp._shrink) * 0.985);
+            }
+          }
+        }
+        // 吸走附近方块（破坏吞噬）
+        if (bh.age > 15) {
+          for (let bi = blocks.length - 1; bi >= 0; bi--) {
+            const blk = blocks[bi];
+            const cx = blk.x + blk.w / 2, cy = blk.y + blk.h / 2;
+            const d = Math.hypot(bh.x - cx, bh.y - cy);
+            if (d < pull * 0.85) {
+              createDebris(cx, cy, Math.max(blk.w, blk.h) / 1.8, blk.color);
+              blocks.splice(bi, 1);
+              score += 1000;
+            }
+          }
+        }
+        // 生命周期结束，清除黑洞
+        if (bh.age > bh.maxAge) window._blackHole = null;
+      }
+      
+      // 第6关特殊：猪走动 + 碰到待发射小鸡判定失败
+      if (level === 6 && gameState === 'playing') {
+        pigs.forEach(pig => {
+          if (pig.moving) {
+            pig.x += pig.vx;
+            // 到达巡逻边界，反向走
+            if (pig.x < pig.rangeMin) { pig.x = pig.rangeMin; pig.vx = Math.abs(pig.vx); }
+            if (pig.x > pig.rangeMax) { pig.x = pig.rangeMax; pig.vx = -Math.abs(pig.vx); }
+            pig.rotation = (pig.rotation || 0) + pig.vx * 0.04;
+          }
+        });
+        
+        // 检测走动的猪是否碰到待发射的小鸡（仅小鸡未发射时）
+        if (currentBird && !currentBird.launched) {
+          for (const pig of pigs) {
+            const dist = Math.hypot(pig.x - currentBird.x, pig.y - currentBird.y);
+            if (dist < pig.r + currentBird.r) {
+              loseGameByPigHit();
+              return;
+            }
+          }
+        }
+      }
+      
+      // 第7关特殊：天空之城 - 飞船（方块）+ 猪跟随飞船整体快速移动
+      if (level === 7 && gameState === 'playing') {
+        const t = Date.now() * 0.001;
+        // 每艘飞船独立的摆动幅度、速度（sin 波动偏移）
+        const shipMoves = {
+          1: { dx: Math.sin(t * 1.1) * 3, dy: Math.sin(t * 1.4) * 4 },
+          2: { dx: Math.sin(t * 0.9 + 2) * 4, dy: Math.sin(t * 1.2 + 1) * 3 },
+          3: { dx: Math.sin(t * 1.0 + 4) * 3, dy: Math.sin(t * 1.3 + 3) * 4 },
+          4: { dx: Math.sin(t * 1.8) * 2, dy: Math.sin(t * 2.1) * 2 },
+          5: { dx: Math.sin(t * 1.6 + 1) * 2, dy: Math.sin(t * 1.9 + 2) * 2 },
+          6: { dx: Math.sin(t * 2.4 + 3) * 1.5, dy: Math.sin(t * 2.7 + 0.5) * 2 }
+        };
+        // 猪移动速度额外 +80%（因为飞船移动速度很快）
+        pigs.forEach(pig => {
+          if (pig.moving) {
+            // 猪自己的移动速度（L7 要很快）
+            pig.x += pig.vx * 1.8;
+            if (pig.x < pig.rangeMin) { pig.x = pig.rangeMin; pig.vx = Math.abs(pig.vx); }
+            if (pig.x > pig.rangeMax) { pig.x = pig.rangeMax; pig.vx = -Math.abs(pig.vx); }
+            pig.rotation = (pig.rotation || 0) + pig.vx * 0.08;
+            // 附加飞船整体摆动偏移（对猪）
+            if (pig.shipId && shipMoves[pig.shipId]) {
+              pig._shipDx = shipMoves[pig.shipId].dx;
+              pig._shipDy = shipMoves[pig.shipId].dy;
+            }
+          }
+        });
+        // 方块也跟着飞船摆动（每帧应用增量偏移）
+        if (!window._L7_blockInitOffsets) {
+          // 初始化：记录每个方块的原始位置 + 属于哪艘船
+          window._L7_blockInitOffsets = blocks.map(b => {
+            let sid = 0;
+            const cx = b.x + b.w/2, cy = b.y + b.h/2;
+            // 根据位置匹配到船（简单匹配）
+            if (cx > 390 && cx < 570) sid = 1;
+            else if (cx > 590 && cx < 750) sid = 2;
+            else if (cx > 740 && cx < 920) sid = 3;
+            else if (cx > 540 && cx < 620 && cy > 180 && cy < 260) sid = 4;
+            else if (cx > 700 && cx < 780 && cy > 180 && cy < 260) sid = 5;
+            else if (cx > 620 && cx < 720 && cy < 150) sid = 6;
+            return { origX: b.x, origY: b.y, shipId: sid };
+          });
+        }
+        blocks.forEach((blk, i) => {
+          const init = window._L7_blockInitOffsets ? window._L7_blockInitOffsets[i] : null;
+          if (init && init.shipId && shipMoves[init.shipId]) {
+            blk.x = init.origX + shipMoves[init.shipId].dx;
+            blk.y = init.origY + shipMoves[init.shipId].dy;
+          }
+        });
+        
+        // L7 猪撞到待发射小鸡也判失败（因为猪移到小鸡区域很快）
+        if (currentBird && !currentBird.launched) {
+          for (const pig of pigs) {
+            const px = pig.x + (pig._shipDx || 0);
+            const py = pig.y + (pig._shipDy || 0);
+            const dist = Math.hypot(px - currentBird.x, py - currentBird.y);
+            if (dist < pig.r + currentBird.r) {
+              loseGameByPigHit();
+              return;
+            }
+          }
+        }
+      }
+      
+      // 第10关特殊：Boss战机制
+      if (level === 10 && gameState === 'playing') {
+        const currentLevel = levels[level - 1];
+        if (currentLevel && currentLevel.isBossLevel) {
+          const now = Date.now();
+          
+          // ===== Boss上下左右自由移动 =====
+          currentLevel.bossX += currentLevel.bossVX;
+          currentLevel.bossY += currentLevel.bossVY;
+          
+          // X方向边界反弹
+          if (currentLevel.bossX <= currentLevel.bossMinX) {
+            currentLevel.bossX = currentLevel.bossMinX;
+            currentLevel.bossVX = Math.abs(currentLevel.bossVX) //* (1 + Math.random() * 0.5);
+            // 随机改变Y方向
+            currentLevel.bossVY = (Math.random() - 0.5) * 3;
+          } else if (currentLevel.bossX >= currentLevel.bossMaxX) {
+            currentLevel.bossX = currentLevel.bossMaxX;
+            currentLevel.bossVX = -Math.abs(currentLevel.bossVX) //* (1 + Math.random() * 0.5);
+            currentLevel.bossVY = (Math.random() - 0.5) * 3;
+          }
+          
+          // Y方向边界反弹
+          if (currentLevel.bossY <= currentLevel.bossMinY) {
+            currentLevel.bossY = currentLevel.bossMinY;
+            currentLevel.bossVY = Math.abs(currentLevel.bossVY);
+          } else if (currentLevel.bossY >= currentLevel.bossMaxY) {
+            currentLevel.bossY = currentLevel.bossMaxY;
+            currentLevel.bossVY = -Math.abs(currentLevel.bossVY);
+          }
+          
+          // ===== 每10秒Boss抛出一只护盾小猪（抛物线） =====
+          if (now - currentLevel.lastBossSpawn > currentLevel.bossSpawnInterval) {
+            currentLevel.lastBossSpawn = now;
+            
+            // 从Boss位置抛出，方向朝向左侧地面
+            const startX = currentLevel.bossX;
+            const startY = currentLevel.bossY + 40;
+            
+            // 计算抛物线初始速度（朝向左侧，带一定高度）
+            const targetX = 100 + Math.random() * 150; // 落点在地面左侧
+            const flightTime = 60; // 飞行帧数（约1秒）
+            const vx0 = (targetX - startX) / flightTime;
+            const vy0 = -8 - Math.random() * 3; // 向上抛出
+            
+            const shieldPig = {
+              x: startX,
+              y: startY,
+              vx: vx0,
+              vy: vy0,
+              vx0: vx0,    // 保留初始速度用于计算
+              vy0: vy0,
+              r: 15,
+              moving: false,
+              isShieldPig: true,
+              isFlying: true,  // 标记正在飞行
+              flightFrame: 0,
+              maxFlightFrames: flightTime,
+              health: 30,
+              // 走动范围（会在落地后设置）
+              rangeMin: 50,
+              rangeMax: 300,
+              walkDirection: 1,
+              walkSpeed: 1.5 + Math.random()
+            };
+            currentLevel.shieldPigs.push(shieldPig);
+          }
+          
+          // ===== 更新护盾小猪位置 =====
+          currentLevel.shieldPigs.forEach(sp => {
+            if (sp.isFlying) {
+              // 抛物线飞行
+              sp.flightFrame++;
+              sp.vy += GRAVITY * 0.6; // 抛物线下落
+              sp.x += sp.vx;
+              sp.y += sp.vy;
+              
+              // 到达目标帧数或触地，停止飞行
+              if (sp.flightFrame >= sp.maxFlightFrames || sp.y + sp.r > GROUND_Y) {
+                sp.y = GROUND_Y - sp.r;
+                sp.isFlying = false;
+                sp.moving = true;
+                sp.vx = 0;
+                sp.vy = 0;
+                
+                // 设置更大的走动范围（从50到350）
+                sp.rangeMin = 50;
+                sp.rangeMax = 350;
+                sp.walkDirection = Math.random() > 0.5 ? 1 : -1;
+              }
+            } else if (sp.moving) {
+              // 在地上来回走动，范围逐渐扩大
+              sp.rangeMax = Math.min(sp.rangeMax + 0.02, 500); // 走动范围缓慢扩大
+              sp.rangeMin = Math.max(sp.rangeMin - 0.01, 30);
+              
+              sp.x += sp.walkSpeed * sp.walkDirection;
+              
+              // 碰到边界反向
+              if (sp.x <= sp.rangeMin) {
+                sp.x = sp.rangeMin;
+                sp.walkDirection = 1;
+                sp.walkSpeed = 1 + Math.random() * 1.5; // 随机变化速度
+              } else if (sp.x >= sp.rangeMax) {
+                sp.x = sp.rangeMax;
+                sp.walkDirection = -1;
+                sp.walkSpeed = 1 + Math.random() * 1.5;
+              }
+            }
+          });
+          
+          // 检测小鸟与Boss碰撞（使用动态Boss位置）
+          const bossX = currentLevel.bossX;
+          const bossY = currentLevel.bossY;
+          const bossR = 60;
+          
+          for (let bi = birds.length - 1; bi >= 0; bi--) {
+            const bird = birds[bi];
+            if (bird.launched && !bird.stopped) {
+              const distToBoss = Math.hypot(bird.x - bossX, bird.y - bossY);
+              
+              // 先检测与护盾小猪的碰撞
+              let hitShield = false;
+              for (let si = currentLevel.shieldPigs.length - 1; si >= 0; si--) {
+                const sp = currentLevel.shieldPigs[si];
+                const distToShield = Math.hypot(bird.x - sp.x, bird.y - sp.y);
+                if (distToShield < bird.r + sp.r) {
+                  // 护盾猪被击中
+                  sp.health -= 20;
+                  playSound('pigOuch'); // 播放护盾猪受伤声音
+                  if (sp.health <= 0) {
+                    createDebris(sp.x, sp.y, sp.r, '#81c784');
+                    score += 500;
+                    playSound('hitPig'); // 护盾猪消失音效
+                    currentLevel.shieldPigs.splice(si, 1);
+                  }
+                  hitShield = true;
+                  // 小鸟反弹
+                  bird.vx *= -0.5;
+                  bird.vy *= -0.5;
+                  break;
+                }
+              }
+              
+              if (!hitShield) {
+                // 检测与Boss碰撞
+                if (distToBoss < bird.r + bossR) {
+                  // 击中Boss，减少Boss血量
+                  currentLevel.bossHP -= 50;
+                  score += 1000;
+                  createDebris(bird.x, bird.y, 30, '#ff5722');
+                  playSound('hitBoss'); // 播放击中Boss音效
+                  
+                  // 小鸟消失
+                  bird.stopped = true;
+                  bird.vx = 0;
+                  bird.vy = 0;
+                  
+                  // 检查Boss是否被击败
+                  if (currentLevel.bossHP <= 0) {
+                    winLevel();
+                    return;
+                  }
+                }
+              }
+            }
+          }
+          
+          // 检测护盾猪与地面碰撞后的移动（模拟滚向小鸡发射区）
+          currentLevel.shieldPigs.forEach(sp => {
+            if (sp.y + sp.r >= GROUND_Y && Math.abs(sp.vy) < 0.5) {
+              // 护盾猪开始在地面移动
+              sp.vx = -2; // 向左移动（小鸡发射区方向）
+              sp.moving = true;
+            }
+            if (sp.moving) {
+              sp.x += sp.vx;
+              // 边界限制
+              if (sp.x < sp.r) {
+                sp.x = sp.r;
+                sp.vx = 0;
+              }
+              // 检测护盾猪是否碰到待发射的小鸡
+              if (currentBird && !currentBird.launched) {
+                const dist = Math.hypot(sp.x - currentBird.x, sp.y - currentBird.y);
+                if (dist < sp.r + currentBird.r) {
+                  loseGameByPigHit();
+                  return;
+                }
+              }
+            }
+          });
+        }
+      }
+      
+      // ===== 通用：猪的重力与平台（方块/地面）支撑检测 =====
+      // 当承载的木头/石块被打掉后，失去支撑的猪会自然下落，而不是漂浮在空中
+      pigs.forEach(pig => {
+        // 跳过：L7 中绑定飞船且被飞船摆动的猪（由飞船整体位移控制位置，不应掉落）；或正在被黑洞吞噬中的猪
+        const isL7ShipPig = level === 7 && pig.shipId && pig.moving;
+        const beingBlackhole = pig._shrink !== undefined;
+        if (isL7ShipPig || beingBlackhole) return;
+        
+        const r = pig.r;
+        // 1. 应用重力加速度（减弱一点，下落更自然）
+        pig.vy += GRAVITY * 0.6;
+        // 限制最高下落速度，避免穿透方块
+        if (pig.vy > 18) pig.vy = 18;
+        const prevBottom = pig.y + r; // 下落前的底部y
+        pig.y += pig.vy;
+        const newBottom = pig.y + r;  // 下落后的底部y
+        
+        pig._supported = false;
+        
+        // 2. 方块顶面接住（从上方穿过方块顶、或初始嵌入方块内部的猪，都吸附到顶面）
+        for (const blk of blocks) {
+          // 猪的水平中心要落在方块水平范围内（两边各留一点容差，贴合自然）
+          if (pig.x < blk.x - 2 || pig.x > blk.x + blk.w + 2) continue;
+          const top = blk.y;
+          const blkBottom = blk.y + blk.h;
+          // 情况A：从上方穿过方块顶部（prevBottom在顶上方，newBottom穿过顶部）
+          // 情况B：当前底部已落在方块顶面附近10px内（正常站在上面）
+          // 情况C：猪的底部落在方块体内的上半区（猪被设计在方块窗口/室内，初始就嵌入，需要吸附到顶面）
+          const pigTop = pig.y - r;
+          const overlapVertically = newBottom > top && pigTop < blkBottom; // 垂直方向有重叠
+          const inUpperHalf = newBottom < top + Math.max(blk.h * 0.5, 15); // 底在方块上半区（或小方块的上15px）
+          if (
+            (prevBottom <= top + 1 && newBottom >= top) ||
+            (newBottom >= top && newBottom <= top + 10 && pig.vy >= 0) ||
+            (overlapVertically && inUpperHalf && pig.vy >= 0)
+          ) {
+            pig.y = top - r;
+            pig.vy = 0;
+            pig._supported = true;
+            break;
+          }
+        }
+        
+        // 3. 地面接住（GROUND_Y 是主大地表面线）
+        if (newBottom >= GROUND_Y) {
+          pig.y = GROUND_Y - r;
+          pig.vy = 0;
+          pig._supported = true;
+          // 落地摩擦减速（仅对"掉落下来后滑行停住"的非巡逻猪生效，巡逻猪moving=true有自己的速度与边界逻辑，禁止摩擦）
+          if (!pig.moving) {
+            if (Math.abs(pig.vx || 0) > 0.05) {
+              pig.vx = (pig.vx || 0) * 0.9;
+            } else if (pig.vx) {
+              pig.vx = 0;
+            }
+          }
+        }
+      });
+      
+      // 检查小鸟停止
+      const activeBirds = birds.filter(b => b.launched && !b.stopped);
+      if (activeBirds.length === 0 && !currentBird) {
+        birds.shift();
+        
+        if (birds.length === 0 && pigs.length > 0) {
+          if (birdsRemaining === 0) {
+            setTimeout(loseGame, 1000);
+          } else {
+            prepareNextBird();
+          }
+        }
+      }
+    }
+    
+    // 第6关特殊失败：小鸡被走动的猪碰到
+    function loseGameByPigHit() {
+      gameState = 'gameover';
+      gameResult = 'lose';
+      
+      document.getElementById('resultText').textContent = '🐷 小鸡被猪撞到了!';
+      document.getElementById('resultText').className = 'result lose';
+      document.getElementById('starsDisplay').innerHTML = '<span>⭐</span><span>⭐</span><span>⭐</span>';
+      document.getElementById('resultScore').textContent = `得分: ${score}`;
+      document.getElementById('resultButtons').innerHTML = 
+        `<button class="btn" onclick="retryLevel()">🔁 重玩本关</button>` +
+        `<button class="btn" onclick="restartGame()">从头开始</button>`;
+      document.getElementById('resultOverlay').classList.remove('hidden');
+    }
+    
+    // 碰撞检测
+    function checkCollision(bird, block) {
+      return bird.x + bird.r > block.x &&
+             bird.x - bird.r < block.x + block.w &&
+             bird.y + bird.r > block.y &&
+             bird.y - bird.r < block.y + block.h;
+    }
+    
+    // 处理方块碰撞
+    function handleBlockCollision(bird, block, idx) {
+      const impact = Math.hypot(bird.vx, bird.vy);
+      block.health--;
+      
+      if (block.health <= 0 || impact > 15) {
+        createDebris(block.x + block.w/2, block.y + block.h/2, 
+                     Math.min(block.w, block.h),
+                     block.type === 'wood' ? '#deb887' : '#808080');
+        blocks.splice(idx, 1);
+        score += block.type === 'stone' ? 1000 : 500;
+        updateUI();
+      } else {
+        // 反弹
+        const centerX = block.x + block.w / 2;
+        if (Math.abs(bird.x - centerX) > Math.abs(bird.y - (block.y + block.h/2))) {
+          bird.vx *= -BOUNCE;
+        } else {
+          bird.vy *= -BOUNCE;
+        }
+      }
+    }
+    
+    // 创建碎片
+    function createDebris(x, y, size, color) {
+      for (let i = 0; i < 8; i++) {
+        debris.push({
+          x, y,
+          w: size * (0.2 + Math.random() * 0.3),
+          h: size * (0.2 + Math.random() * 0.3),
+          vx: (Math.random() - 0.5) * 10,
+          vy: (Math.random() - 1) * 10,
+          rotation: Math.random() * Math.PI * 2,
+          rotationSpeed: (Math.random() - 0.5) * 0.3,
+          color
+        });
+      }
+    }
+    
+    // 胜利
+    function winLevel() {
+      gameState = 'gameover';
+      gameResult = 'win';
+      stopBgMusic(); // 停止背景音乐
+      playSound('levelComplete'); // 播放胜利音效
+      
+      // 5只基础鸟，剩余越多星越多：剩≥3只=3星，剩2只=2星，否则1星
+      let stars;
+      if (birdsRemaining >= 3) stars = 3;
+      else if (birdsRemaining === 2) stars = 2;
+      else stars = 1;
+      let starsHtml = '';
+      for (let i = 1; i <= 3; i++) {
+        starsHtml += `<span ${i <= stars ? 'class="active"' : ''}>⭐</span>`;
+      }
+      
+      const isLastLevel = level >= levels.length;
+      document.getElementById('starsDisplay').innerHTML = starsHtml;
+      document.getElementById('resultText').textContent = isLastLevel ? '🏆 恭喜通关全部10关!' : '🎉 胜利!';
+      document.getElementById('resultText').className = 'result win';
+      document.getElementById('resultScore').textContent = `得分: ${score}`;
+      
+      // 动态生成按钮：非最后一关显示"下一关"，否则显示"再来一局"
+      let btnsHtml = '';
+      if (!isLastLevel) {
+        btnsHtml += `<button class="btn" onclick="nextLevel()">➡️ 下一关 (第${level + 1}关)</button>`;
+      }
+      btnsHtml += `<button class="btn" onclick="restartGame()">再来一局</button>`;
+      document.getElementById('resultButtons').innerHTML = btnsHtml;
+      
+      document.getElementById('resultOverlay').classList.remove('hidden');
+    }
+    
+    // 下一关
+    function nextLevel() {
+      if (level < levels.length) {
+        level++;
+        document.getElementById('resultOverlay').classList.add('hidden');
+        gameState = 'playing';
+        loadLevel(level);
+        playBgMusic(level); // 播放新关卡背景音乐
+        if (!window.gameRunning) {
+          gameLoop();
+        }
+      }
+    }
+    
+    // 失败
+    function loseGame() {
+      gameState = 'gameover';
+      gameResult = 'lose';
+      stopBgMusic(); // 停止背景音乐
+      playSound('gameOver'); // 播放失败音效
+      
+      document.getElementById('resultText').textContent = '😢 失败...';
+      document.getElementById('resultText').className = 'result lose';
+      document.getElementById('starsDisplay').innerHTML = '<span>⭐</span><span>⭐</span><span>⭐</span>';
+      document.getElementById('resultScore').textContent = `得分: ${score}`;
+      // 失败时按钮：重玩本关、回到第1关
+      document.getElementById('resultButtons').innerHTML = 
+        `<button class="btn" onclick="retryLevel()">🔁 重玩本关</button>` +
+        `<button class="btn" onclick="restartGame()">从头开始</button>`;
+      document.getElementById('resultOverlay').classList.remove('hidden');
+    }
+    
+    // 重玩本关
+    function retryLevel() {
+      document.getElementById('resultOverlay').classList.add('hidden');
+      gameState = 'playing';
+      loadLevel(level);
+      if (!window.gameRunning) {
+        gameLoop();
+      }
+    }
+    
+    // 更新UI
+    function updateUI() {
+      document.getElementById('scoreDisplay').textContent = score;
+      document.getElementById('levelDisplay').textContent = level;
+      
+      let iconsHtml = '';
+      const isBossLevel = level === 10;
+      
+      if (isBossLevel) {
+        // 第10关Boss战：显示剩余小鸟数量
+        iconsHtml = `<div class="bird-count-display">剩余: <span class="bird-count">${birdsRemaining}</span> 只冲动的小鸡</div>`;
+      } else {
+        // 普通关卡：显示7只鸟的图标
+        // 7只鸟：0=红，1=蓝，2=绿，3=奖励（随机红或蓝），4=黄气球，5=炸弹鸡，6=太空鸡（宇航员）
+        for (let i = 0; i < 7; i++) {
+          let typeClass = '';
+          let isBonus = false;
+          if (i === 0) typeClass = ''; // 红色默认
+          else if (i === 1) typeClass = 'blue';
+          else if (i === 2) typeClass = 'green';
+          else if (i === 3) {
+            isBonus = true;
+            // 第4只奖励鸟，根据 bonusBirdType 决定底色，加🎁标记
+            typeClass = bonusBirdType === 'blue' ? 'bonus-blue' : 'bonus-red';
+          } else if (i === 4) {
+            typeClass = 'yellow';
+          } else if (i === 5) {
+            typeClass = 'bomb';
+          } else if (i === 6) {
+            typeClass = 'space';
+          }
+          const usedClass = i >= birdsRemaining ? 'used' : '';
+          const bonusClass = isBonus ? 'bonus' : '';
+          iconsHtml += `<div class="bird-icon ${typeClass} ${bonusClass} ${usedClass}" title="${
+            i===0?'第1只:红色(普通击杀)':
+            i===1?'第2只:蓝色(命中分身+AOE)':
+            i===2?'第3只:绿色(普通击杀,发射后解锁奖励鸟)':
+            i===3?`第4只:🎁随机奖励(${bonusBirdType==='red'?'红色普通':'蓝色分身'})`:
+            i===4?'第5只:黄色(击中猪释放3个气球,清除方块)':
+            i===5?'第6只:炸弹鸡(黑黄,击猪爆炸+弹射清除周围)':
+            '第7只:太空鸡(宇航员,击猪≥2只召唤黑洞消灭全场猪)'
+          }"></div>`;
+        }
+      }
+      document.getElementById('birdIcons').innerHTML = iconsHtml;
+    }
+    
+    // 绘制
+    function draw() {
+      // 根据关卡绘制不同主题背景
+      drawThemeBackground(level);
+      
+      // 弹弓
+      drawSling();
+      
+      // 方块
+      blocks.forEach(drawBlock);
+      
+      // 猪
+      pigs.forEach(drawPig);
+      
+      // Boss绘制（第10关）
+      if (level === 10 && levels[level - 1] && levels[level - 1].isBossLevel) {
+        drawBoss();
+        
+        // 绘制护盾小猪
+        const currentLevel = levels[level - 1];
+        currentLevel.shieldPigs.forEach(sp => {
+          drawShieldPig(sp);
+        });
+      }
+      
+      // 碎片
+      debris.forEach(drawDebris);
+      
+      // 黄色气球
+      balloons.forEach(drawBalloon);
+      
+      // 黑洞漩涡（太空鸡召唤出的特效）
+      if (window._blackHole) drawBlackHole(window._blackHole);
+      
+      // 小鸟
+      birds.forEach(drawBird);
+      
+      // 当前小鸟
+      if (currentBird && !currentBird.launched) {
+        drawTrajectory();
+        drawBird(currentBird);
+      }
+    }
+    
+    // 8种主题背景：1=草原 2=丛林 3=黑暗 4=冰河 5=沙漠 6=现代社会 7=天空之城 8=星际争霸
+    function drawThemeBackground(lvl) {
+      const theme = Math.min(Math.max(lvl, 1), 10);
+      const themeDrawers = [
+        drawGrasslandTheme,    // 第1关：草原
+        drawJungleTheme,       // 第2关：丛林时代
+        drawDarkAgeTheme,      // 第3关：黑暗时代
+        drawIceAgeTheme,       // 第4关：冰河时代
+        drawDesertTheme,       // 第5关：沙漠时代
+        drawModernCityTheme,   // 第6关：现代社会时代
+        drawSkyCityTheme,      // 第7关：天空之城
+        drawStarCraftTheme,     // 第8关：星际争霸时代
+        drawFutureEraTheme,     // 第9关：未来时代
+        drawBossTheme          // 第10关：最终Boss战
+      ];
+      themeDrawers[theme - 1]();
+    }
+    
+    // 第1关：草原（原默认背景）
+    function drawGrasslandTheme() {
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+      skyGrad.addColorStop(0, '#87CEEB');
+      skyGrad.addColorStop(1, '#B0E0E6');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, WIDTH, GROUND_Y);
+      
+      ctx.fillStyle = '#228B22';
+      ctx.fillRect(0, GROUND_Y, WIDTH, HEIGHT - GROUND_Y);
+      
+      ctx.fillStyle = '#2E8B2E';
+      for (let x = 0; x < WIDTH; x += 30) {
+        ctx.beginPath();
+        ctx.moveTo(x, GROUND_Y);
+        ctx.lineTo(x + 15, GROUND_Y + 8);
+        ctx.lineTo(x + 30, GROUND_Y);
+        ctx.fill();
+      }
+      
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+      drawCloud(100, 80, 40);
+      drawCloud(300, 120, 30);
+      drawCloud(600, 70, 35);
+      drawCloud(800, 110, 25);
+      
+      drawThemeLabel('草原', '#2E8B2E');
+    }
+    
+    // 第2关：丛林时代 - 深绿繁茂，热带雨林
+    function drawJungleTheme() {
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+      skyGrad.addColorStop(0, '#7CB342');
+      skyGrad.addColorStop(0.6, '#9CCC65');
+      skyGrad.addColorStop(1, '#C5E1A5');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, WIDTH, GROUND_Y);
+      
+      // 远景大树轮廓
+      ctx.fillStyle = 'rgba(46, 86, 36, 0.6)';
+      for (let i = 0; i < 6; i++) {
+        const x = 60 + i * 160;
+        const h = 200 + (i % 3) * 60;
+        ctx.beginPath();
+        ctx.ellipse(x, GROUND_Y - h * 0.3, 80, h * 0.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      // 藤蔓装饰
+      ctx.strokeStyle = '#33691E';
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 8; i++) {
+        const x = 80 + i * 110;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.bezierCurveTo(x - 15, 80, x + 15, 160, x, 240);
+        ctx.stroke();
+        // 叶子
+        ctx.fillStyle = '#558B2F';
+        for (let j = 0; j < 3; j++) {
+          const y = 60 + j * 80;
+          ctx.beginPath();
+          ctx.ellipse(x + 10, y, 8, 4, Math.PI / 4, 0, Math.PI * 2);
+          ctx.ellipse(x - 10, y + 20, 8, 4, -Math.PI / 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      
+      // 地面（深绿色丛林土壤）
+      ctx.fillStyle = '#33691E';
+      ctx.fillRect(0, GROUND_Y, WIDTH, HEIGHT - GROUND_Y);
+      
+      ctx.fillStyle = '#558B2F';
+      for (let x = 0; x < WIDTH; x += 30) {
+        ctx.beginPath();
+        ctx.moveTo(x, GROUND_Y);
+        ctx.lineTo(x + 15, GROUND_Y - 6);
+        ctx.lineTo(x + 30, GROUND_Y);
+        ctx.fill();
+      }
+      
+      drawThemeLabel('丛林时代', '#33691E');
+    }
+    
+    // 第3关：黑暗时代 - 阴森夜空，哥特氛围
+    function drawDarkAgeTheme() {
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+      skyGrad.addColorStop(0, '#1a1a2e');
+      skyGrad.addColorStop(0.5, '#16213e');
+      skyGrad.addColorStop(1, '#3a1c5e');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, WIDTH, GROUND_Y);
+      
+      // 月亮
+      ctx.fillStyle = 'rgba(255, 249, 222, 0.95)';
+      ctx.beginPath();
+      ctx.arc(750, 100, 35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#16213e';
+      ctx.beginPath();
+      ctx.arc(735, 95, 28, 0, Math.PI * 2);
+      ctx.fill();
+      // 月光晕
+      const moonGlow = ctx.createRadialGradient(750, 100, 30, 750, 100, 90);
+      moonGlow.addColorStop(0, 'rgba(255, 249, 222, 0.3)');
+      moonGlow.addColorStop(1, 'rgba(255, 249, 222, 0)');
+      ctx.fillStyle = moonGlow;
+      ctx.fillRect(620, 0, 260, 200);
+      
+      // 星星
+      ctx.fillStyle = '#fff';
+      const stars = [[80,60],[180,40],[250,90],[420,30],[480,80],[580,50],[680,150],[820,40],[120,180],[400,170],[550,200]];
+      stars.forEach(([sx, sy]) => {
+        ctx.beginPath();
+        ctx.arc(sx, sy, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      
+      // 远景城堡剪影
+      ctx.fillStyle = '#0d0d1f';
+      ctx.beginPath();
+      ctx.moveTo(0, GROUND_Y);
+      ctx.lineTo(0, 400);
+      ctx.lineTo(80, 400);
+      ctx.lineTo(80, 350);
+      ctx.lineTo(140, 350);
+      ctx.lineTo(140, 380);
+      ctx.lineTo(220, 380);
+      ctx.lineTo(220, 320);
+      ctx.lineTo(280, 320);
+      ctx.lineTo(280, 380);
+      ctx.lineTo(340, 380);
+      ctx.lineTo(340, 350);
+      ctx.lineTo(420, 350);
+      ctx.lineTo(420, 400);
+      ctx.lineTo(900, 400);
+      ctx.lineTo(900, GROUND_Y);
+      ctx.closePath();
+      ctx.fill();
+      // 城堡窗户
+      ctx.fillStyle = '#FFB300';
+      [[90, 360],[150, 360],[230, 340],[290, 340],[350, 360]].forEach(([wx, wy]) => {
+        ctx.fillRect(wx, wy, 6, 10);
+      });
+      
+      // 地面（暗黑土壤）
+      ctx.fillStyle = '#2d1b3d';
+      ctx.fillRect(0, GROUND_Y, WIDTH, HEIGHT - GROUND_Y);
+      
+      ctx.fillStyle = '#4a2e5e';
+      for (let x = 0; x < WIDTH; x += 30) {
+        ctx.beginPath();
+        ctx.moveTo(x, GROUND_Y);
+        ctx.lineTo(x + 15, GROUND_Y + 8);
+        ctx.lineTo(x + 30, GROUND_Y);
+        ctx.fill();
+      }
+      
+      // 雾气
+      ctx.fillStyle = 'rgba(150, 100, 200, 0.15)';
+      ctx.fillRect(0, 400, WIDTH, 140);
+      
+      drawThemeLabel('黑暗时代', '#9C27B0');
+    }
+    
+    // 第4关：冰河时代 - 冰雪世界
+    function drawIceAgeTheme() {
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+      skyGrad.addColorStop(0, '#0277BD');
+      skyGrad.addColorStop(0.5, '#4FC3F7');
+      skyGrad.addColorStop(1, '#E1F5FE');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, WIDTH, GROUND_Y);
+      
+      // 极光效果
+      ctx.fillStyle = 'rgba(178, 235, 242, 0.4)';
+      ctx.beginPath();
+      ctx.moveTo(0, 80);
+      ctx.bezierCurveTo(200, 30, 400, 120, 600, 60);
+      ctx.bezierCurveTo(750, 30, 850, 100, 900, 70);
+      ctx.lineTo(900, 0);
+      ctx.lineTo(0, 0);
+      ctx.fill();
+      
+      // 远景雪山
+      ctx.fillStyle = '#B3E5FC';
+      for (let i = 0; i < 5; i++) {
+        const x = 50 + i * 200;
+        const peakH = 180 + (i % 2) * 80;
+        ctx.beginPath();
+        ctx.moveTo(x - 100, GROUND_Y);
+        ctx.lineTo(x, GROUND_Y - peakH);
+        ctx.lineTo(x + 100, GROUND_Y);
+        ctx.fill();
+        // 山顶雪盖
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.moveTo(x - 30, GROUND_Y - peakH + 60);
+        ctx.lineTo(x, GROUND_Y - peakH);
+        ctx.lineTo(x + 30, GROUND_Y - peakH + 60);
+        ctx.fill();
+        ctx.fillStyle = '#B3E5FC';
+      }
+      
+      // 飘落雪花
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+      const snowSeed = (Date.now() / 30) | 0;
+      for (let i = 0; i < 50; i++) {
+        const sx = ((i * 137 + snowSeed) % WIDTH);
+        const sy = ((i * 79 + snowSeed * 1.3) % HEIGHT);
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      // 冰山地面
+      ctx.fillStyle = '#E0F7FA';
+      ctx.fillRect(0, GROUND_Y, WIDTH, HEIGHT - GROUND_Y);
+      
+      // 冰面光泽
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      for (let x = 0; x < WIDTH; x += 30) {
+        ctx.beginPath();
+        ctx.moveTo(x, GROUND_Y);
+        ctx.lineTo(x + 15, GROUND_Y + 6);
+        ctx.lineTo(x + 30, GROUND_Y);
+        ctx.fill();
+      }
+      
+      // 冰晶装饰
+      ctx.strokeStyle = 'rgba(79, 195, 247, 0.6)';
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 6; i++) {
+        const ix = 100 + i * 140;
+        const iy = GROUND_Y + 20;
+        ctx.beginPath();
+        ctx.moveTo(ix, iy);
+        ctx.lineTo(ix - 6, iy + 12);
+        ctx.moveTo(ix, iy);
+        ctx.lineTo(ix + 6, iy + 12);
+        ctx.moveTo(ix, iy);
+        ctx.lineTo(ix, iy + 14);
+        ctx.stroke();
+      }
+      
+      drawThemeLabel('冰河时代', '#0277BD');
+    }
+    
+    // 第5关：沙漠时代 - 金黄沙海
+    function drawDesertTheme() {
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+      skyGrad.addColorStop(0, '#FF6F00');
+      skyGrad.addColorStop(0.3, '#FFA726');
+      skyGrad.addColorStop(0.7, '#FFD54F');
+      skyGrad.addColorStop(1, '#FFF8E1');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, WIDTH, GROUND_Y);
+      
+      // 大太阳
+      const sunGrad = ctx.createRadialGradient(720, 130, 20, 720, 130, 100);
+      sunGrad.addColorStop(0, '#fff');
+      sunGrad.addColorStop(0.4, '#FFEB3B');
+      sunGrad.addColorStop(1, 'rgba(255, 235, 59, 0)');
+      ctx.fillStyle = sunGrad;
+      ctx.beginPath();
+      ctx.arc(720, 130, 100, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FFEB3B';
+      ctx.beginPath();
+      ctx.arc(720, 130, 45, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // 远景沙丘
+      ctx.fillStyle = '#D4A55A';
+      ctx.beginPath();
+      ctx.moveTo(0, GROUND_Y);
+      ctx.bezierCurveTo(100, GROUND_Y - 80, 200, GROUND_Y - 100, 350, GROUND_Y - 50);
+      ctx.bezierCurveTo(500, GROUND_Y - 120, 650, GROUND_Y - 60, 900, GROUND_Y - 90);
+      ctx.lineTo(900, GROUND_Y);
+      ctx.fill();
+      
+      ctx.fillStyle = '#BF8D44';
+      ctx.beginPath();
+      ctx.moveTo(0, GROUND_Y);
+      ctx.bezierCurveTo(150, GROUND_Y - 40, 300, GROUND_Y - 70, 450, GROUND_Y - 30);
+      ctx.bezierCurveTo(600, GROUND_Y - 80, 750, GROUND_Y - 20, 900, GROUND_Y - 50);
+      ctx.lineTo(900, GROUND_Y);
+      ctx.fill();
+      
+      // 仙人掌装饰
+      ctx.fillStyle = '#33691E';
+      const cactuses = [[80, GROUND_Y, 40], [470, GROUND_Y - 20, 35], [820, GROUND_Y - 10, 45]];
+      cactuses.forEach(([cx, cy, h]) => {
+        // 主干
+        ctx.fillRect(cx, cy - h, 14, h);
+        // 左臂
+        ctx.fillRect(cx - 18, cy - h * 0.7, 18, 8);
+        ctx.fillRect(cx - 18, cy - h * 0.7 - 16, 8, 16);
+        // 右臂
+        ctx.fillRect(cx + 14, cy - h * 0.6, 18, 8);
+        ctx.fillRect(cx + 24, cy - h * 0.6 - 14, 8, 14);
+        // 刺
+        ctx.strokeStyle = '#1B5E20';
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 4; i++) {
+          ctx.beginPath();
+          ctx.moveTo(cx + 7, cy - h + i * 10);
+          ctx.lineTo(cx + 7, cy - h + i * 10 - 3);
+          ctx.stroke();
+        }
+      });
+      
+      // 沙地
+      ctx.fillStyle = '#F9D77E';
+      ctx.fillRect(0, GROUND_Y, WIDTH, HEIGHT - GROUND_Y);
+      
+      // 沙纹
+      ctx.fillStyle = '#E8C25A';
+      for (let x = 0; x < WIDTH; x += 40) {
+        ctx.beginPath();
+        ctx.moveTo(x, GROUND_Y + 5);
+        ctx.bezierCurveTo(x + 10, GROUND_Y, x + 30, GROUND_Y + 10, x + 40, GROUND_Y + 5);
+        ctx.fill();
+      }
+      
+      // 沙地颗粒
+      ctx.fillStyle = '#D4A55A';
+      for (let i = 0; i < 80; i++) {
+        const dx = (i * 37) % WIDTH;
+        const dy = GROUND_Y + 10 + (i * 19) % 50;
+        ctx.fillRect(dx, dy, 2, 2);
+      }
+      
+      drawThemeLabel('沙漠时代', '#E65100');
+    }
+    
+    // 第6关：现代社会时代 - 高楼大厦城市
+    function drawModernCityTheme() {
+      // 黄昏渐变天空（橙红→紫蓝，体现现代都市感）
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+      skyGrad.addColorStop(0, '#FF7043');
+      skyGrad.addColorStop(0.3, '#FF8A65');
+      skyGrad.addColorStop(0.6, '#5C6BC0');
+      skyGrad.addColorStop(1, '#283593');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, WIDTH, GROUND_Y);
+      
+      // 太阳（落日）
+      const sunGrad = ctx.createRadialGradient(700, 120, 10, 700, 120, 80);
+      sunGrad.addColorStop(0, 'rgba(255, 235, 59, 1)');
+      sunGrad.addColorStop(0.5, 'rgba(255, 152, 0, 0.6)');
+      sunGrad.addColorStop(1, 'rgba(255, 87, 34, 0)');
+      ctx.fillStyle = sunGrad;
+      ctx.beginPath();
+      ctx.arc(700, 120, 80, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FFEB3B';
+      ctx.beginPath();
+      ctx.arc(700, 120, 30, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // 远景摩天大楼剪影（深蓝紫色，最远层）
+      const farBuildings = [
+        {x: 0, w: 70, h: 280},
+        {x: 70, w: 50, h: 200},
+        {x: 120, w: 60, h: 340},
+        {x: 180, w: 45, h: 180},
+        {x: 225, w: 70, h: 300},
+        {x: 295, w: 55, h: 240},
+        {x: 350, w: 60, h: 320},
+        {x: 410, w: 50, h: 200},
+        {x: 460, w: 65, h: 280},
+        {x: 525, w: 50, h: 220},
+        {x: 575, w: 70, h: 360},
+        {x: 645, w: 55, h: 200},
+        {x: 700, w: 60, h: 300},
+        {x: 760, w: 50, h: 240},
+        {x: 810, w: 65, h: 280},
+        {x: 875, w: 50, h: 200}
+      ];
+      ctx.fillStyle = '#1A237E';
+      farBuildings.forEach(b => {
+        ctx.fillRect(b.x, GROUND_Y - b.h, b.w, b.h);
+      });
+      
+      // 远景窗户灯光
+      ctx.fillStyle = 'rgba(255, 235, 59, 0.7)';
+      farBuildings.forEach(b => {
+        for (let wy = GROUND_Y - b.h + 20; wy < GROUND_Y - 10; wy += 20) {
+          for (let wx = b.x + 5; wx < b.x + b.w - 5; wx += 12) {
+            if ((wx + wy) % 23 < 8) {  // 随机点亮部分窗户
+              ctx.fillRect(wx, wy, 5, 8);
+            }
+          }
+        }
+      });
+      
+      // 中景高楼（更暗，靠前的楼）
+      const midBuildings = [
+        {x: 20, w: 80, h: 200, color: '#283593'},
+        {x: 100, w: 70, h: 160, color: '#303F9F'},
+        {x: 180, w: 90, h: 250, color: '#1A237E'},
+        {x: 280, w: 75, h: 180, color: '#283593'},
+        {x: 360, w: 85, h: 220, color: '#303F9F'},
+        {x: 455, w: 70, h: 160, color: '#1A237E'},
+        {x: 530, w: 90, h: 280, color: '#283593'},
+        {x: 625, w: 75, h: 190, color: '#303F9F'},
+        {x: 705, w: 85, h: 230, color: '#1A237E'},
+        {x: 795, w: 70, h: 170, color: '#283593'},
+        {x: 870, w: 80, h: 200, color: '#303F9F'}
+      ];
+      midBuildings.forEach(b => {
+        ctx.fillStyle = b.color;
+        ctx.fillRect(b.x, GROUND_Y - b.h, b.w, b.h);
+        // 楼顶天线
+        ctx.strokeStyle = '#1A237E';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(b.x + b.w/2, GROUND_Y - b.h);
+        ctx.lineTo(b.x + b.w/2, GROUND_Y - b.h - 15);
+        ctx.stroke();
+        // 中景窗户
+        ctx.fillStyle = 'rgba(255, 241, 118, 0.85)';
+        for (let wy = GROUND_Y - b.h + 15; wy < GROUND_Y - 5; wy += 18) {
+          for (let wx = b.x + 6; wx < b.x + b.w - 6; wx += 10) {
+            if ((wx * 7 + wy * 3) % 29 < 14) {
+              ctx.fillRect(wx, wy, 4, 7);
+            }
+          }
+        }
+      });
+      
+      // 地面（城市道路）
+      ctx.fillStyle = '#424242';
+      ctx.fillRect(0, GROUND_Y, WIDTH, HEIGHT - GROUND_Y);
+      
+      // 道路标线（白色虚线）
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([20, 15]);
+      ctx.beginPath();
+      ctx.moveTo(0, GROUND_Y + 30);
+      ctx.lineTo(WIDTH, GROUND_Y + 30);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      
+      // 路灯
+      for (let lx = 80; lx < WIDTH; lx += 200) {
+        // 灯杆
+        ctx.strokeStyle = '#616161';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(lx, GROUND_Y);
+        ctx.lineTo(lx, GROUND_Y - 60);
+        ctx.stroke();
+        // 灯头
+        ctx.fillStyle = '#FFEB3B';
+        ctx.beginPath();
+        ctx.arc(lx, GROUND_Y - 60, 5, 0, Math.PI * 2);
+        ctx.fill();
+        // 灯光晕
+        const lampGlow = ctx.createRadialGradient(lx, GROUND_Y - 60, 0, lx, GROUND_Y - 60, 40);
+        lampGlow.addColorStop(0, 'rgba(255, 235, 59, 0.4)');
+        lampGlow.addColorStop(1, 'rgba(255, 235, 59, 0)');
+        ctx.fillStyle = lampGlow;
+        ctx.beginPath();
+        ctx.arc(lx, GROUND_Y - 60, 40, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      // 飞机闪烁灯（动态红点）
+      const blinkSeed = (Date.now() / 500) | 0;
+      if (blinkSeed % 2 === 0) {
+        ctx.fillStyle = '#ff1744';
+        ctx.beginPath();
+        ctx.arc(200, 80, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      drawThemeLabel('现代社会时代', '#FF6F00');
+    }
+    
+    // 第7关：天空之城 - 云海+彩虹+飞鸟+远景飞船
+    function drawSkyCityTheme() {
+      // 明亮蓝天白云渐变天空
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+      skyGrad.addColorStop(0, '#0277BD');
+      skyGrad.addColorStop(0.4, '#29B6F6');
+      skyGrad.addColorStop(0.8, '#81D4FA');
+      skyGrad.addColorStop(1, '#B3E5FC');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      
+      // 彩虹（半透明弧形）
+      const now = Date.now() * 0.0002;
+      const rainbow = ['#ff5252', '#ff6e40', '#ffeb3b', '#69f0ae', '#448aff', '#7c4dff'];
+      for (let r = 0; r < rainbow.length; r++) {
+        ctx.strokeStyle = rainbow[r];
+        ctx.globalAlpha = 0.3;
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.arc(750, 520, 300 - r * 8, Math.PI, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      
+      // 太阳光晕
+      const sunGrad = ctx.createRadialGradient(120, 100, 10, 120, 100, 120);
+      sunGrad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+      sunGrad.addColorStop(0.5, 'rgba(255, 235, 59, 0.5)');
+      sunGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = sunGrad;
+      ctx.beginPath();
+      ctx.arc(120, 100, 120, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(120, 100, 30, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // 云朵（多层动态云朵，基于时间移动）
+      const cloudOffset = (Date.now() * 0.01) % (WIDTH + 200);
+      const clouds = [
+        // [基准x, y, size, speedMul, layerIndex]
+        [50, 80, 1.0, 1.0, 0],
+        [200, 150, 0.7, 0.8, 0],
+        [380, 50, 0.9, 1.2, 0],
+        [550, 180, 1.1, 0.9, 0],
+        [700, 90, 0.8, 1.1, 0],
+        [850, 140, 1.0, 0.7, 0],
+        // 中层云
+        [30, 250, 0.9, 0.5, 1],
+        [220, 300, 1.1, 0.4, 1],
+        [440, 230, 0.8, 0.6, 1],
+        [650, 280, 1.0, 0.45, 1],
+        [830, 250, 0.95, 0.55, 1],
+        // 低层云（在飞船前方，接近地面）
+        [20, 420, 1.3, 0.2, 2],
+        [300, 450, 1.5, 0.18, 2],
+        [550, 430, 1.2, 0.22, 2],
+        [780, 460, 1.4, 0.2, 2]
+      ];
+      clouds.forEach((c, idx) => {
+        let [bx, by, sz, spd, layer] = c;
+        // 根据云的层级决定透明度（越低越实）
+        const alphas = [0.85, 0.95, 1.0];
+        ctx.globalAlpha = alphas[layer] || 1;
+        // 移动
+        let x = bx - cloudOffset * spd;
+        if (x < -200) x += WIDTH + 400;
+        if (x > WIDTH + 100) x -= WIDTH + 400;
+        const y = by;
+        ctx.fillStyle = 'white';
+        // 云朵：5个圆组合
+        ctx.beginPath();
+        ctx.arc(x, y, 28 * sz, 0, Math.PI * 2);
+        ctx.arc(x + 28 * sz, y - 10 * sz, 24 * sz, 0, Math.PI * 2);
+        ctx.arc(x + 52 * sz, y, 26 * sz, 0, Math.PI * 2);
+        ctx.arc(x + 72 * sz, y + 6 * sz, 20 * sz, 0, Math.PI * 2);
+        ctx.arc(x + 20 * sz, y + 8 * sz, 22 * sz, 0, Math.PI * 2);
+        ctx.fill();
+        // 阴影（底部稍暗）
+        ctx.globalAlpha = (alphas[layer] || 1) * 0.7;
+        ctx.fillStyle = '#E1F5FE';
+        ctx.beginPath();
+        ctx.arc(x + 10, y + 8, 18 * sz, 0, Math.PI * 2);
+        ctx.arc(x + 40, y + 12, 16 * sz, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+      
+      // 飞鸟（动态小鸟群，黑色小点）
+      const t2 = Date.now() * 0.003;
+      ctx.fillStyle = '#263238';
+      for (let i = 0; i < 5; i++) {
+        const bx = 300 + i * 80 + Math.sin(t2 + i) * 40;
+        const by = 180 + Math.cos(t2 * 0.8 + i) * 25;
+        const wing = Math.sin(t2 * 4 + i) * 4;
+        ctx.beginPath();
+        ctx.moveTo(bx - 4, by + wing);
+        ctx.lineTo(bx, by - 2);
+        ctx.lineTo(bx + 4, by + wing);
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#263238';
+        ctx.stroke();
+      }
+      
+      // 远景飞行的小飞艇（装饰性）
+      const airshipX = (WIDTH - ((Date.now() * 0.02) % (WIDTH + 200))) - 100;
+      ctx.save();
+      ctx.translate(airshipX, 300);
+      ctx.globalAlpha = 0.7;
+      // 气囊
+      const ballGrad = ctx.createLinearGradient(0, -30, 0, 30);
+      ballGrad.addColorStop(0, '#EF5350');
+      ballGrad.addColorStop(1, '#C62828');
+      ctx.fillStyle = ballGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 35, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // 条纹
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+      ctx.lineWidth = 1.5;
+      for (let s = -20; s <= 20; s += 10) {
+        ctx.beginPath();
+        ctx.moveTo(s, -22);
+        ctx.lineTo(s, 22);
+        ctx.stroke();
+      }
+      // 吊舱
+      ctx.fillStyle = '#5D4037';
+      ctx.fillRect(-12, 20, 24, 12);
+      // 绳索
+      ctx.strokeStyle = '#5D4037';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-15, 15); ctx.lineTo(-10, 20);
+      ctx.moveTo(15, 15); ctx.lineTo(10, 20);
+      ctx.stroke();
+      ctx.restore();
+      ctx.globalAlpha = 1;
+      
+      // 地面（云朵平台代替地面）
+      const platformGrad = ctx.createLinearGradient(0, GROUND_Y, 0, HEIGHT);
+      platformGrad.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+      platformGrad.addColorStop(1, 'rgba(144, 202, 249, 0.9)');
+      ctx.fillStyle = platformGrad;
+      ctx.fillRect(0, GROUND_Y, WIDTH, HEIGHT - GROUND_Y);
+      
+      // 云朵平台纹理
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+      for (let px = 0; px < WIDTH; px += 40) {
+        ctx.beginPath();
+        ctx.arc(px + 20, GROUND_Y + 15, 18, 0, Math.PI * 2);
+        ctx.arc(px + 45, GROUND_Y + 12, 14, 0, Math.PI * 2);
+        ctx.arc(px, GROUND_Y + 20, 12, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      drawThemeLabel('天空之城', '#00897B');
+    }
+    
+    // 第8关：星际争霸时代 - 8大行星+太阳轨道+星座星系
+    function drawStarCraftTheme() {
+      // 1. 深空渐变背景（黑→深蓝→紫黑）
+      const spaceGrad = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+      spaceGrad.addColorStop(0, '#000428');
+      spaceGrad.addColorStop(0.4, '#004e92');
+      spaceGrad.addColorStop(0.8, '#200122');
+      spaceGrad.addColorStop(1, '#0a0015');
+      ctx.fillStyle = spaceGrad;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      
+      const timeT = Date.now() / 1000;
+      
+      // 2. 远景密集星场（固定点阵，小点点）
+      if (!window._sc_stars) {
+        const s = [];
+        for (let i = 0; i < 180; i++) {
+          s.push({
+            x: Math.random() * WIDTH,
+            y: Math.random() * HEIGHT * 0.95,
+            r: Math.random() * 1.4 + 0.2,
+            tw: Math.random() * Math.PI * 2
+          });
+        }
+        window._sc_stars = s;
+      }
+      window._sc_stars.forEach(st => {
+        const twinkle = 0.5 + 0.5 * Math.sin(timeT * 2 + st.tw);
+        ctx.fillStyle = `rgba(255,255,255,${0.3 + 0.6 * twinkle})`;
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      
+      // 3. 星系光晕（4个模糊大团：处女座、猎户座区域 + 2个小星系）
+      const galaxies = [
+        { x: 180, y: 120, r: 110, c: ['rgba(156,39,176,0.35)', 'rgba(33,150,243,0.05)'], name: '处女座' },
+        { x: 780, y: 90,  r: 130, c: ['rgba(255,87,34,0.3)',  'rgba(255,193,7,0.05)'], name: '猎户座' },
+        { x: 500, y: 60,  r: 80,  c: ['rgba(0,188,212,0.3)',   'rgba(103,58,183,0.05)'], name: '仙女座' },
+        { x: 920, y: 250, r: 70,  c: ['rgba(76,175,80,0.28)',  'rgba(0,0,0,0)'], name: '大麦哲伦' }
+      ];
+      galaxies.forEach(g => {
+        const gx = g.x + Math.sin(timeT * 0.1 + g.x) * 3;
+        const gy = g.y + Math.cos(timeT * 0.08 + g.y) * 2;
+        const grad = ctx.createRadialGradient(gx, gy, 0, gx, gy, g.r);
+        grad.addColorStop(0, g.c[0]);
+        grad.addColorStop(1, g.c[1]);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(gx, gy, g.r, 0, Math.PI * 2);
+        ctx.fill();
+        // 星系名（小字+浅色）
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.font = '11px sans-serif';
+        ctx.fillText(g.name, gx - 14, gy + 4);
+      });
+      
+      // 4. 星座连线（北极星+大熊座/北斗七星 + 猎户腰带 + 狮子座）
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = 1;
+      // 北斗七星（大熊座）
+      const bigDipper = [[60,250],[80,240],[105,242],[130,248],[150,265],[140,285],[115,278]];
+      ctx.beginPath();
+      bigDipper.forEach((p,i)=>{ ctx.arc(p[0],p[1],2,0,Math.PI*2); });
+      ctx.fill();
+      ctx.beginPath();
+      bigDipper.forEach((p,i)=>{ i===0 ? ctx.moveTo(p[0],p[1]) : ctx.lineTo(p[0],p[1]); });
+      ctx.stroke();
+      // 北极星（Polaris）
+      ctx.fillStyle = '#fff59d';
+      ctx.beginPath();
+      ctx.arc(175, 200, 3.5, 0, Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.font = '11px sans-serif';
+      ctx.fillText('北极星', 160, 190);
+      // 猎户腰带（3星）+ 其他
+      const orion = [[750,180],[770,188],[790,196],[815,170],[730,210],[770,230]];
+      ctx.fillStyle = 'rgba(255,224,130,0.9)';
+      orion.forEach(p => { ctx.beginPath(); ctx.arc(p[0],p[1],2.5,0,Math.PI*2); ctx.fill(); });
+      ctx.strokeStyle = 'rgba(255,224,130,0.35)';
+      ctx.beginPath();
+      orion.forEach((p,i)=>{ i===0 ? ctx.moveTo(p[0],p[1]) : ctx.lineTo(p[0],p[1]); });
+      ctx.closePath(); ctx.stroke();
+      
+      // 5. 太阳系（右上区域）：中心太阳 + 8大行星轨道 + 行星
+      const sunX = WIDTH - 140, sunY = 290;
+      // 5.1 轨道圆（8条椭圆）
+      ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      for (let o = 1; o <= 8; o++) {
+        const rx = 25 + o * 13, ry = 10 + o * 5;
+        ctx.beginPath();
+        ctx.ellipse(sunX, sunY, rx, ry, 0.3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      // 5.2 太阳
+      const sunGrad = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, 28);
+      sunGrad.addColorStop(0, '#fff176');
+      sunGrad.addColorStop(0.5, '#ff9800');
+      sunGrad.addColorStop(1, '#e65100');
+      ctx.fillStyle = sunGrad;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 20, 0, Math.PI * 2);
+      ctx.fill();
+      // 太阳光晕
+      ctx.fillStyle = 'rgba(255,193,7,0.18)';
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 38, 0, Math.PI * 2);
+      ctx.fill();
+      // 5.3 8大行星（沿各自轨道不同角度）
+      const planets = [
+        { name: '水星', col1: '#9e9e9e', col2: '#424242', size: 3,  orbit: 1, phase: 1.2, speed: 4.2 },
+        { name: '金星', col1: '#ffcc80', col2: '#e65100', size: 5,  orbit: 2, phase: 2.5, speed: 1.8 },
+        { name: '地球', col1: '#4fc3f7', col2: '#2e7d32', size: 5.5,orbit: 3, phase: 0.4, speed: 1.0 },
+        { name: '火星', col1: '#ff7043', col2: '#b71c1c', size: 4,  orbit: 4, phase: 3.9, speed: 0.55 },
+        { name: '木星', col1: '#ffe0b2', col2: '#6d4c41', size: 10, orbit: 5, phase: 1.8, speed: 0.22 },
+        { name: '土星', col1: '#fff59d', col2: '#8d6e63', size: 8.5,orbit: 6, phase: 5.1, speed: 0.12, ring: true },
+        { name: '天王星',col1: '#80deea', col2: '#006064', size: 6,  orbit: 7, phase: 0.9, speed: 0.06 },
+        { name: '海王星',col1: '#7986cb', col2: '#1a237e', size: 6,  orbit: 8, phase: 4.3, speed: 0.03 }
+      ];
+      planets.forEach(p => {
+        const a = p.phase + timeT * p.speed;
+        const rx = 25 + p.orbit * 13, ry = 10 + p.orbit * 5;
+        const px = sunX + Math.cos(a) * rx;
+        const py = sunY + Math.sin(a) * ry;
+        // 土星环
+        if (p.ring) {
+          ctx.strokeStyle = 'rgba(255,224,178,0.8)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.ellipse(px, py, p.size * 1.8, p.size * 0.6, 0.4, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        // 行星本体
+        const pg = ctx.createRadialGradient(px - p.size*0.3, py - p.size*0.3, 0, px, py, p.size);
+        pg.addColorStop(0, p.col1);
+        pg.addColorStop(1, p.col2);
+        ctx.fillStyle = pg;
+        ctx.beginPath();
+        ctx.arc(px, py, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      // 太阳系标签
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.font = '12px sans-serif';
+      ctx.fillText('太阳系', sunX - 18, sunY + 75);
+      
+      // 6. 地面：外星地表（暗红岩石带 + 星空地平线）
+      const groundGrad = ctx.createLinearGradient(0, GROUND_Y - 50, 0, HEIGHT);
+      groundGrad.addColorStop(0, 'rgba(74, 20, 140, 0.6)');
+      groundGrad.addColorStop(0.5, '#311b92');
+      groundGrad.addColorStop(1, '#1a0033');
+      ctx.fillStyle = groundGrad;
+      ctx.fillRect(0, GROUND_Y, WIDTH, HEIGHT - GROUND_Y);
+      // 外星岩石山丘
+      ctx.fillStyle = '#4527a0';
+      for (let h = 0; h < 6; h++) {
+        const hx = 40 + h * 180;
+        const hy = GROUND_Y + (h % 2 === 0 ? 5 : 12);
+        ctx.beginPath();
+        ctx.moveTo(hx - 70, hy + 30);
+        ctx.lineTo(hx, hy - 18);
+        ctx.lineTo(hx + 70, hy + 30);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // 地面小陨石坑
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      for (let c = 0; c < 8; c++) {
+        const cx = (c * 113 + 50) % WIDTH;
+        const cy = GROUND_Y + 30 + (c % 3) * 10;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 14 + c%2*5, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      drawThemeLabel('星际争霸时代', '#7C4DFF');
+    }
+    
+    // 第9关：未来时代 - 高科技、人工智能、宇宙飞船、火箭等先进元素
+    function drawFutureEraTheme() {
+      const timeT = Date.now() / 1000; // 动画时间
+      
+      // 1. 科幻渐变天空（深蓝→科技紫→未来银）
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+      skyGrad.addColorStop(0, '#0a0a2e');
+      skyGrad.addColorStop(0.3, '#1a1a4e');
+      skyGrad.addColorStop(0.6, '#2d1b4e');
+      skyGrad.addColorStop(1, '#1e3a5f');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      
+      // 2. 星空粒子效果
+      ctx.fillStyle = '#fff';
+      const starPositions = [
+        [50, 30], [150, 80], [280, 45], [400, 120], [520, 35],
+        [650, 90], [780, 50], [890, 100], [100, 150], [350, 180],
+        [600, 160], [820, 140], [950, 70], [200, 200], [750, 200]
+      ];
+      starPositions.forEach((s, i) => {
+        const twinkle = Math.sin(timeT * 2 + i) * 0.5 + 0.5;
+        ctx.globalAlpha = 0.3 + twinkle * 0.7;
+        ctx.beginPath();
+        ctx.arc(s[0], s[1], 1 + (i % 3), 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+      
+      // 3. 远景摩天楼剪影
+      ctx.fillStyle = 'rgba(20, 30, 60, 0.8)';
+      const buildings = [
+        [0, GROUND_Y - 180, 40, 180], [45, GROUND_Y - 220, 50, 220], [100, GROUND_Y - 150, 35, 150],
+        [140, GROUND_Y - 280, 60, 280], [210, GROUND_Y - 200, 45, 200], [260, GROUND_Y - 250, 55, 250],
+        [320, GROUND_Y - 170, 40, 170], [370, GROUND_Y - 300, 70, 300], [450, GROUND_Y - 230, 50, 230],
+        [510, GROUND_Y - 190, 45, 190], [560, GROUND_Y - 270, 65, 270], [630, GROUND_Y - 210, 50, 210],
+        [690, GROUND_Y - 260, 55, 260], [750, GROUND_Y - 180, 40, 180], [800, GROUND_Y - 240, 60, 240],
+        [870, GROUND_Y - 200, 45, 200], [920, GROUND_Y - 220, 50, 220], [980, GROUND_Y - 170, 40, 170]
+      ];
+      buildings.forEach(b => {
+        ctx.fillRect(b[0], b[1], b[2], b[3]);
+        // 窗户灯光
+        for (let y = b[1] + 10; y < b[1] + b[3] - 10; y += 20) {
+          for (let x = b[0] + 5; x < b[0] + b[2] - 5; x += 12) {
+            if (Math.sin(x * y + timeT) > 0) {
+              ctx.fillStyle = Math.random() > 0.5 ? '#00e5ff' : '#ffeb3b';
+              ctx.globalAlpha = 0.6 + Math.sin(timeT + x) * 0.3;
+              ctx.fillRect(x, y, 6, 8);
+              ctx.globalAlpha = 1;
+            }
+          }
+        }
+        ctx.fillStyle = 'rgba(20, 30, 60, 0.8)';
+      });
+      
+      // 4. 悬浮交通工具（飞行汽车、无人机）
+      const vehicles = [
+        [120, 100, 40, 'car'], [350, 80, 35, 'car'], [600, 110, 45, 'drone'], [850, 90, 38, 'car']
+      ];
+      vehicles.forEach((v, i) => {
+        ctx.save();
+        ctx.translate(v[0] + Math.sin(timeT + i) * 20, v[1]);
+        if (v[3] === 'car') {
+          // 飞行汽车
+          ctx.fillStyle = '#00bcd4';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, v[2] / 2, v[2] / 4, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#e0f7fa';
+          ctx.beginPath();
+          ctx.ellipse(0, -5, v[2] / 3, v[2] / 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          // 引擎光效
+          ctx.fillStyle = '#00e5ff';
+          ctx.shadowColor = '#00e5ff';
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.ellipse(-v[2] / 2 - 5, 0, 5, 3, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        } else {
+          // 无人机
+          ctx.fillStyle = '#607d8b';
+          ctx.fillRect(-v[2] / 2, -3, v[2], 6);
+          ctx.fillRect(-v[2] / 4, -8, v[2] / 2, 5);
+          ctx.fillStyle = '#f44336';
+          ctx.beginPath();
+          ctx.arc(-v[2] / 3, 0, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      });
+      
+      // 5. 能量光环/全息投影效果
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.3)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 10]);
+      for (let i = 0; i < 3; i++) {
+        const y = 150 + i * 80;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(WIDTH, y);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      
+      // 6. 科技光带（屏幕）
+      ctx.fillStyle = 'rgba(0, 229, 255, 0.1)';
+      ctx.fillRect(0, 200, WIDTH, 3);
+      ctx.fillRect(0, 280, WIDTH, 2);
+      ctx.fillRect(0, 360, WIDTH, 3);
+      
+      // 7. 地面：科技平台
+      const groundGrad = ctx.createLinearGradient(0, GROUND_Y, 0, HEIGHT);
+      groundGrad.addColorStop(0, '#1a237e');
+      groundGrad.addColorStop(0.3, '#0d1b4a');
+      groundGrad.addColorStop(1, '#050a20');
+      ctx.fillStyle = groundGrad;
+      ctx.fillRect(0, GROUND_Y, WIDTH, HEIGHT - GROUND_Y);
+      
+      // 地面网格线
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.2)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < WIDTH; x += 50) {
+        ctx.beginPath();
+        ctx.moveTo(x, GROUND_Y);
+        ctx.lineTo(x - 30, HEIGHT);
+        ctx.stroke();
+      }
+      for (let y = GROUND_Y; y < HEIGHT; y += 30) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(WIDTH, y);
+        ctx.stroke();
+      }
+      
+      // 8. 激光扫描线效果
+      const scanY = GROUND_Y + (timeT * 50) % (HEIGHT - GROUND_Y);
+      ctx.fillStyle = 'rgba(0, 229, 255, 0.15)';
+      ctx.fillRect(0, scanY, WIDTH, 5);
+      
+      drawThemeLabel('未来时代', '#00e5ff');
+    }
+    
+    // 第10关：最终Boss战 - 巨型猪Boss
+    function drawBossTheme() {
+      const timeT = Date.now() / 1000; // 动画时间
+      
+      // 1. Boss战专属暗红渐变天空
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+      skyGrad.addColorStop(0, '#1a0000');
+      skyGrad.addColorStop(0.5, '#2d0000');
+      skyGrad.addColorStop(1, '#0a0000');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      
+      // 2. 熔岩/岩浆效果
+      ctx.fillStyle = 'rgba(255, 87, 34, 0.1)';
+      for (let i = 0; i < 5; i++) {
+        const x = (timeT * 30 + i * 200) % (WIDTH + 100) - 50;
+        const y = 50 + i * 60 + Math.sin(timeT + i) * 10;
+        ctx.beginPath();
+        ctx.arc(x, y, 30 + i * 10, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      // 3. 能量护盾效果
+      const currentLevel = levels[level - 1];
+      if (currentLevel && currentLevel.isBossLevel) {
+        const bossHP = currentLevel.bossHP || 0;
+        const bossMaxHP = currentLevel.bossMaxHP || 1000;
+        const shieldActive = bossHP > 500;
+        
+        // 护盾光环
+        if (shieldActive) {
+          const shieldPulse = Math.sin(timeT * 3) * 0.3 + 0.7;
+          ctx.strokeStyle = `rgba(0, 229, 255, ${shieldPulse * 0.5})`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.ellipse(650, 365, 150, 120, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = `rgba(0, 229, 255, ${shieldPulse * 0.3})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.ellipse(650, 365, 160, 130, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        
+        // Boss血量条背景
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+        ctx.fillRect(200, 20, 600, 40);
+        ctx.strokeStyle = '#ff0000';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(200, 20, 600, 40);
+        
+        // Boss血量条
+        const hpPercent = bossHP / bossMaxHP;
+        const hpColor = hpPercent > 0.5 ? '#4caf50' : hpPercent > 0.25 ? '#ff9800' : '#f44336';
+        ctx.fillStyle = hpColor;
+        ctx.fillRect(205, 25, 590 * hpPercent, 30);
+        
+        // 血量文字
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`🐷 巨型猪Boss  HP: ${bossHP}/${bossMaxHP}`, 500, 47);
+        ctx.textAlign = 'start';
+        
+        // Boss名称
+        ctx.fillStyle = '#ff5722';
+        ctx.font = 'bold 24px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('⚠️ 最终Boss：巨型猪 ⚠️', 650, 70);
+        ctx.textAlign = 'start';
+      }
+      
+      // 4. 战斗区域指示线
+      ctx.strokeStyle = 'rgba(255, 0, 0, 0.3)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([10, 10]);
+      ctx.beginPath();
+      ctx.moveTo(400, 0);
+      ctx.lineTo(400, HEIGHT);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      
+      // 5. 地面：火山岩浆
+      const groundGrad = ctx.createLinearGradient(0, GROUND_Y, 0, HEIGHT);
+      groundGrad.addColorStop(0, '#b71c1c');
+      groundGrad.addColorStop(0.5, '#7f0000');
+      groundGrad.addColorStop(1, '#3e0000');
+      ctx.fillStyle = groundGrad;
+      ctx.fillRect(0, GROUND_Y, WIDTH, HEIGHT - GROUND_Y);
+      
+      // 岩浆流动效果
+      ctx.fillStyle = 'rgba(255, 152, 0, 0.5)';
+      for (let i = 0; i < 8; i++) {
+        const x = (i * 130 + timeT * 20) % WIDTH;
+        ctx.beginPath();
+        ctx.ellipse(x, GROUND_Y + 20 + Math.sin(timeT + i) * 5, 40, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      // 6. 爆炸粒子效果
+      ctx.fillStyle = '#ff5722';
+      for (let i = 0; i < 6; i++) {
+        const x = 200 + i * 150 + Math.sin(timeT * 2 + i) * 30;
+        const y = 50 + Math.cos(timeT * 3 + i) * 20;
+        const size = 3 + Math.sin(timeT + i) * 2;
+        ctx.globalAlpha = 0.3 + Math.sin(timeT * 2 + i) * 0.3;
+        ctx.beginPath();
+        ctx.arc(x, y, size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      
+      drawThemeLabel('最终Boss战', '#ff5722');
+    }
+    
+    // 关卡名称标签（右上角）
+    function drawThemeLabel(name, color) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+      ctx.fillRect(WIDTH - 160, 12, 150, 32);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 18px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`Lv.${level} · ${name}`, WIDTH - 85, 34);
+      ctx.restore();
+    }
+    
+    function drawCloud(x, y, size) {
+      ctx.beginPath();
+      ctx.arc(x, y, size, 0, Math.PI * 2);
+      ctx.arc(x + size * 0.8, y - size * 0.2, size * 0.7, 0, Math.PI * 2);
+      ctx.arc(x + size * 1.5, y, size * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    
+    function drawSling() {
+      ctx.strokeStyle = '#8B4513';
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      
+      ctx.beginPath();
+      ctx.moveTo(SLING_X - 35, SLING_Y - 60);
+      ctx.lineTo(SLING_X, SLING_Y + 30);
+      ctx.lineTo(SLING_X + 35, SLING_Y - 60);
+      ctx.stroke();
+      
+      ctx.strokeStyle = '#654321';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      
+      if (currentBird && !currentBird.launched) {
+        ctx.moveTo(SLING_X - 30, SLING_Y - 55);
+        ctx.lineTo(currentBird.x, currentBird.y);
+        ctx.lineTo(SLING_X + 30, SLING_Y - 55);
+      } else {
+        ctx.moveTo(SLING_X - 30, SLING_Y - 55);
+        ctx.lineTo(SLING_X, SLING_Y);
+        ctx.lineTo(SLING_X + 30, SLING_Y - 55);
+      }
+      ctx.stroke();
+    }
+    
+    function drawTrajectory() {
+      if (!currentBird || !isDragging) return;
+      
+      const dx = SLING_X - currentBird.x;
+      const dy = SLING_Y - currentBird.y;
+      const dist = Math.hypot(dx, dy);
+      const power = dist / MAX_STRETCH;
+      const angle = Math.atan2(dy, dx);
+      
+      let vx = Math.cos(angle) * power * 25;
+      let vy = Math.sin(angle) * power * 25;
+      let x = currentBird.x, y = currentBird.y;
+      
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+      for (let i = 0; i < 25; i++) {
+        x += vx; y += vy; vy += GRAVITY;
+        if (y > GROUND_Y) break;
+        ctx.beginPath();
+        ctx.arc(x, y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    
+    function drawBird(bird) {
+      ctx.save();
+      ctx.translate(bird.x, bird.y);
+      ctx.rotate(bird.rotation || 0);
+      
+      const r = bird.r;
+      const isBlue = bird.type === 'blue';
+      const isGreen = bird.type === 'green';
+      const isYellow = bird.type === 'yellow';
+      const isBomb = bird.type === 'bomb';
+      const isSpace = bird.type === 'space';
+      
+      // 六色身体配色
+      let bodyColor1, bodyColor2, bodyColor3;
+      if (isBlue) {
+        bodyColor1 = '#4fc3f7'; bodyColor2 = '#2196f3'; bodyColor3 = '#1565c0';
+      } else if (isGreen) {
+        bodyColor1 = '#aed581'; bodyColor2 = '#7cb342'; bodyColor3 = '#33691e';
+      } else if (isYellow) {
+        bodyColor1 = '#fff176'; bodyColor2 = '#fbc02d'; bodyColor3 = '#f57f17';
+      } else if (isBomb) {
+        // 炸弹鸡：黑黄配色（深黑色为主 + 黄色炸弹条纹）
+        bodyColor1 = '#546e7a'; bodyColor2 = '#263238'; bodyColor3 = '#000000';
+      } else if (isSpace) {
+        // 太空鸡：宇航员太空服 纯白+浅灰+蓝色管线点缀（身体部分是白色太空服）
+        bodyColor1 = '#ffffff'; bodyColor2 = '#e0e0e0'; bodyColor3 = '#90a4ae';
+      } else {
+        bodyColor1 = '#e74c3c'; bodyColor2 = '#c0392b'; bodyColor3 = '#962d22';
+      }
+      
+      // 长脖子鸡结构：身体在下方，脖子向上伸长，小头在最顶
+      // 1. 身体（椭圆，略扁）
+      const bodyGrad = ctx.createRadialGradient(-r*0.2, -r*0.2, 0, 0, 0, r*1.2);
+      bodyGrad.addColorStop(0, bodyColor1);
+      bodyGrad.addColorStop(0.5, bodyColor2);
+      bodyGrad.addColorStop(1, bodyColor3);
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, r*0.3, r, r * 0.85, 0, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // 2. 长脖子（从身体顶部向上延伸的细长曲线）
+      ctx.strokeStyle = bodyColor2;
+      ctx.lineWidth = r * 0.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-r*0.15, r*0.1);
+      ctx.quadraticCurveTo(-r*0.3, -r*0.8, 0, -r*1.5);
+      ctx.stroke();
+      
+      // 脖子高光
+      ctx.strokeStyle = bodyColor1;
+      ctx.lineWidth = r * 0.18;
+      ctx.beginPath();
+      ctx.moveTo(-r*0.18, -r*0.1);
+      ctx.quadraticCurveTo(-r*0.32, -r*0.8, -r*0.05, -r*1.5);
+      ctx.stroke();
+      
+      // 3. 头部（小圆，位于脖子顶端）
+      const headX = 0, headY = -r*1.6;
+      const headR = r * 0.55;
+      const headGrad = ctx.createRadialGradient(headX - headR*0.3, headY - headR*0.3, 0, headX, headY, headR*1.1);
+      headGrad.addColorStop(0, bodyColor1);
+      headGrad.addColorStop(1, bodyColor2);
+      ctx.fillStyle = headGrad;
+      ctx.beginPath();
+      ctx.arc(headX, headY, headR, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // 4. 鸡冠（头顶红色锯齿状，3个突起）
+      ctx.fillStyle = '#c0392b';
+      const combY = headY - headR * 0.85;
+      // 左突起
+      ctx.beginPath();
+      ctx.moveTo(headX - headR*0.5, combY + headR*0.2);
+      ctx.quadraticCurveTo(headX - headR*0.6, combY - headR*0.3, headX - headR*0.25, combY - headR*0.1);
+      ctx.fill();
+      // 中突起（最高）
+      ctx.beginPath();
+      ctx.moveTo(headX - headR*0.3, combY + headR*0.1);
+      ctx.quadraticCurveTo(headX, combY - headR*0.5, headX + headR*0.3, combY + headR*0.1);
+      ctx.fill();
+      // 右突起
+      ctx.beginPath();
+      ctx.moveTo(headX + headR*0.25, combY - headR*0.1);
+      ctx.quadraticCurveTo(headX + headR*0.6, combY - headR*0.3, headX + headR*0.5, combY + headR*0.2);
+      ctx.fill();
+      
+      // 5. 眼睛（头部上）
+      ctx.fillStyle = 'white';
+      ctx.beginPath();
+      ctx.arc(headX + headR*0.2, headY - headR*0.1, headR*0.3, 0, Math.PI * 2);
+      ctx.fill();
+      
+      ctx.fillStyle = '#1a1a1a';
+      ctx.beginPath();
+      ctx.arc(headX + headR*0.25, headY - headR*0.1, headR*0.15, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // 眼睛高光
+      ctx.fillStyle = 'white';
+      ctx.beginPath();
+      ctx.arc(headX + headR*0.2, headY - headR*0.15, headR*0.05, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // 6. 尖喙（黄色三角形，向前突出）
+      ctx.fillStyle = '#f39c12';
+      ctx.strokeStyle = '#d68910';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(headX + headR*0.5, headY - headR*0.05);
+      ctx.lineTo(headX + headR*1.2, headY + headR*0.1);
+      ctx.lineTo(headX + headR*0.5, headY + headR*0.25);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // 喙中线
+      ctx.beginPath();
+      ctx.moveTo(headX + headR*0.5, headY + headR*0.1);
+      ctx.lineTo(headX + headR*1.2, headY + headR*0.1);
+      ctx.stroke();
+      
+      // 7. 绿色鸡的独特斑纹：身体上的叶子纹（保留区分）
+      if (isGreen) {
+        ctx.fillStyle = 'rgba(51, 105, 30, 0.5)';
+        ctx.beginPath();
+        ctx.ellipse(-r*0.3, r*0.35, r*0.12, r*0.25, -0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(0, r*0.4, r*0.1, r*0.22, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(r*0.3, r*0.35, r*0.12, r*0.25, 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      // 7.5 黄色鸡的独特标识：身体上的小气球图案
+      if (isYellow) {
+        ctx.fillStyle = 'rgba(245, 127, 23, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(-r*0.35, r*0.35, r*0.1, r*0.13, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(0, r*0.45, r*0.11, r*0.14, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(r*0.35, r*0.35, r*0.1, r*0.13, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // 气球绳
+        ctx.strokeStyle = 'rgba(245, 127, 23, 0.4)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-r*0.35, r*0.48); ctx.lineTo(-r*0.35, r*0.65);
+        ctx.moveTo(0, r*0.59); ctx.lineTo(0, r*0.75);
+        ctx.moveTo(r*0.35, r*0.48); ctx.lineTo(r*0.35, r*0.65);
+        ctx.stroke();
+      }
+      
+      // 7.6 炸弹鸡的独特标识：身体黄色炸弹图案 + 黑黄斜条纹 + 引信火花
+      if (isBomb) {
+        // 黑黄相间斜条纹（危险警告样式）
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(0, r*0.3, r * 0.95, r * 0.75, 0, 0, Math.PI * 2);
+        ctx.clip();
+        for (let stripe = -r*1.5; stripe < r*1.5; stripe += r*0.25) {
+          const parity = Math.round(stripe / (r*0.25));
+          ctx.fillStyle = (parity % 2 === 0) ? '#ffeb3b' : 'rgba(0,0,0,0.55)';
+          ctx.beginPath();
+          ctx.moveTo(stripe, -r);
+          ctx.lineTo(stripe + r*0.3, -r);
+          ctx.lineTo(stripe + r*0.3 + r, r*1.5);
+          ctx.lineTo(stripe + r, r*1.5);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+        // 头部前方黄色引信（引线）
+        ctx.strokeStyle = '#fbc02d';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(headX + headR * 0.3, headY - headR * 0.6);
+        ctx.bezierCurveTo(headX + headR * 0.5, headY - headR * 1.2, headX + headR * 1.1, headY - headR * 0.8, headX + headR * 0.9, headY - headR * 0.3);
+        ctx.stroke();
+        // 引信火花（闪烁效果）
+        const sparkT = (Date.now() / 100) | 0;
+        const sparkX = headX + headR * 0.9;
+        const sparkY = headY - headR * 0.3;
+        ctx.fillStyle = (sparkT % 2 === 0) ? '#ff6d00' : '#ffeb3b';
+        ctx.beginPath();
+        ctx.arc(sparkX, sparkY, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff176';
+        ctx.beginPath();
+        ctx.arc(sparkX - 1, sparkY - 1, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+        // 光环（闪烁的红色爆炸光）
+        ctx.strokeStyle = (sparkT % 2 === 0) ? 'rgba(255, 61, 0, 0.7)' : 'rgba(255, 235, 59, 0.7)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(sparkX, sparkY, 7 + ((sparkT % 2) * 2), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      
+      // 7.7 太空鸡独特标识：宇航员头盔 + 太空服管线 + 氧气罐
+      if (isSpace) {
+        // 1. 太空服身体层：蓝色生命维持管线（贯穿躯干的竖线+横线）
+        ctx.strokeStyle = '#1e88e5';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        // 躯干中缝
+        ctx.moveTo(0, r * 0.05);
+        ctx.lineTo(0, r * 0.65);
+        ctx.stroke();
+        // 胸前横向管线（肩部环绕）
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.7, r * 0.15);
+        ctx.lineTo(r * 0.7, r * 0.15);
+        ctx.stroke();
+        // 管线连接点（圆形接头）
+        ctx.fillStyle = '#0d47a1';
+        ctx.beginPath(); ctx.arc(0, r*0.05, 2.5, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, r*0.65, 2.5, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(-r*0.7, r*0.15, 2.5, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(r*0.7, r*0.15, 2.5, 0, Math.PI*2); ctx.fill();
+        // 胸前名牌（NASA风格小方块）
+        ctx.fillStyle = '#1565c0';
+        ctx.fillRect(-r * 0.28, r * 0.28, r * 0.56, r * 0.22);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `bold ${Math.floor(r*0.18)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('CSA', 0, r * 0.39);
+        ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+        
+        // 2. 头盔：覆盖头部+颈部的大圆透明面罩（白色头盔外壳 + 深色反光玻璃）
+        const helmetCX = headX, helmetCY = headY + headR * 0.05;
+        const helmetR = headR * 1.55;
+        // 头盔外壳（白）
+        ctx.fillStyle = '#fafafa';
+        ctx.beginPath();
+        ctx.arc(helmetCX, helmetCY, helmetR, 0, Math.PI * 2);
+        ctx.fill();
+        // 面罩玻璃（深渐变色反光）
+        const visGrad = ctx.createRadialGradient(
+          helmetCX - helmetR*0.3, helmetCY - helmetR*0.3, 0,
+          helmetCX, helmetCY, helmetR * 0.9
+        );
+        visGrad.addColorStop(0, 'rgba(179, 229, 252, 0.95)');
+        visGrad.addColorStop(0.5, 'rgba(33, 150, 243, 0.85)');
+        visGrad.addColorStop(1, 'rgba(13, 71, 161, 0.95)');
+        ctx.fillStyle = visGrad;
+        ctx.beginPath();
+        ctx.arc(helmetCX, helmetCY, helmetR * 0.82, 0, Math.PI * 2);
+        ctx.fill();
+        // 面罩上的高光反射（体现玻璃）
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        ctx.beginPath();
+        ctx.ellipse(helmetCX - helmetR * 0.35, helmetCY - helmetR * 0.4, helmetR * 0.22, helmetR * 0.12, -0.6, 0, Math.PI * 2);
+        ctx.fill();
+        // 面罩下沿密封圈
+        ctx.strokeStyle = '#455a64';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(helmetCX, helmetCY, helmetR, 0, Math.PI * 2);
+        ctx.stroke();
+        // 头盔侧面通讯耳机
+        ctx.fillStyle = '#37474f';
+        ctx.beginPath();
+        ctx.arc(helmetCX - helmetR * 0.98, helmetCY + helmetR * 0.2, helmetR * 0.18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(helmetCX + helmetR * 0.98, helmetCY + helmetR * 0.2, helmetR * 0.18, 0, Math.PI * 2);
+        ctx.fill();
+        // 头盔顶部小天线
+        ctx.strokeStyle = '#37474f';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(helmetCX + helmetR * 0.1, helmetCY - helmetR);
+        ctx.lineTo(helmetCX + helmetR * 0.2, helmetCY - helmetR * 1.35);
+        ctx.stroke();
+        ctx.fillStyle = '#e53935';
+        ctx.beginPath();
+        ctx.arc(helmetCX + helmetR * 0.2, helmetCY - helmetR * 1.35, 2, 0, Math.PI*2);
+        ctx.fill();
+        // 脖子上的宇航服颈圈（蓝色圈环）
+        ctx.strokeStyle = '#0d47a1';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(headX, headY + headR * 0.95, headR * 0.75, Math.PI * 0.15, Math.PI * 0.85);
+        ctx.stroke();
+        // 背部氧气罐（在身体后方露出左右两侧小椭圆）
+        ctx.fillStyle = '#cfd8dc';
+        ctx.beginPath();
+        ctx.ellipse(-r * 0.95, r * 0.05, r * 0.16, r * 0.5, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse( r * 0.95, r * 0.05, r * 0.16, r * 0.5, -0.15, 0, Math.PI * 2);
+        ctx.fill();
+        // 氧气罐阀门（顶部）
+        ctx.fillStyle = '#d32f2f';
+        ctx.beginPath(); ctx.arc(-r * 0.95, -r * 0.4, 2, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc( r * 0.95, -r * 0.4, 2, 0, Math.PI*2); ctx.fill();
+      }
+      
+      // 8. 分身鸡发光效果（蓝鸡）
+      if (isBlue && bird.splitLevel > 0) {
+        ctx.strokeStyle = 'rgba(79, 195, 247, 0.8)';
+        ctx.lineWidth = 2 + bird.splitLevel;
+        ctx.beginPath();
+        ctx.ellipse(0, r*0.3, r + 2, r * 0.85 + 2, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        // 头部光环
+        ctx.beginPath();
+        ctx.arc(headX, headY, headR + 2, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      
+      // 9. 翅膀（身体侧面小椭圆）
+      ctx.fillStyle = bodyColor3;
+      ctx.beginPath();
+      ctx.ellipse(-r*0.7, r*0.3, r*0.2, r*0.35, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      
+      ctx.restore();
+    }
+    
+    function drawPig(pig) {
+      ctx.save();
+      ctx.translate(pig.x, pig.y);
+      ctx.rotate(pig.rotation || 0);
+      
+      // 黑洞吸入效果：被吸走的猪逐步缩小（若被黑洞吸，则应用_shrink缩放）
+      const shrink = pig._shrink !== undefined ? pig._shrink : 1;
+      if (shrink !== 1) ctx.scale(shrink, shrink);
+      
+      const r = pig.r;
+      
+      // 身体
+      const grad = ctx.createRadialGradient(-r*0.3, -r*0.3, 0, 0, 0, r);
+      grad.addColorStop(0, '#81c784');
+      grad.addColorStop(1, '#388e3c');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // 眼睛
+      ctx.fillStyle = 'white';
+      ctx.beginPath(); ctx.arc(-r*0.3, -r*0.2, r*0.25, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(r*0.3, -r*0.2, r*0.25, 0, Math.PI * 2); ctx.fill();
+      
+      // 瞳孔
+      ctx.fillStyle = '#2d3436';
+      ctx.beginPath(); ctx.arc(-r*0.25, -r*0.15, r*0.1, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(r*0.35, -r*0.15, r*0.1, 0, Math.PI * 2); ctx.fill();
+      
+      // 鼻子
+      ctx.fillStyle = '#66bb6a';
+      ctx.beginPath();
+      ctx.ellipse(0, r*0.3, r*0.4, r*0.3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // 鼻孔
+      ctx.fillStyle = '#388e3c';
+      ctx.beginPath(); ctx.arc(-r*0.15, r*0.3, r*0.08, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(r*0.15, r*0.3, r*0.08, 0, Math.PI * 2); ctx.fill();
+      
+      // 耳朵
+      ctx.fillStyle = '#66bb6a';
+      ctx.beginPath(); ctx.ellipse(-r*0.8, -r*0.5, r*0.2, r*0.15, -0.3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(r*0.8, -r*0.5, r*0.2, r*0.15, 0.3, 0, Math.PI * 2); ctx.fill();
+      
+      ctx.restore();
+    }
+    
+    // 绘制巨型猪Boss（第10关）
+    function drawBoss() {
+      const currentLevel = levels[level - 1];
+      if (!currentLevel || !currentLevel.isBossLevel) return;
+      
+      const timeT = Date.now() / 1000; // 动画时间
+      
+      // 使用动态位置
+      const bossX = currentLevel.bossX;
+      const bossY = currentLevel.bossY;
+      const bossR = 60; // Boss的基础大小
+      
+      ctx.save();
+      ctx.translate(bossX, bossY);
+      
+      // Boss呼吸/晃动效果
+      const breathe = Math.sin(timeT * 2) * 3;
+      ctx.translate(0, breathe);
+      
+      // 1. Boss阴影
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+      ctx.beginPath();
+      ctx.ellipse(0, bossR + 20, bossR * 1.2, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // 2. Boss身体（大猪）
+      const bodyGrad = ctx.createRadialGradient(-bossR*0.3, -bossR*0.3, 0, 0, 0, bossR * 1.3);
+      bodyGrad.addColorStop(0, '#81c784');
+      bodyGrad.addColorStop(0.7, '#388e3c');
+      bodyGrad.addColorStop(1, '#1b5e20');
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, bossR * 1.3, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // 3. Boss战甲/盔甲效果
+      ctx.strokeStyle = '#ff5722';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, bossR * 1.4, 0, Math.PI * 2);
+      ctx.stroke();
+      
+      // 盔甲条纹
+      ctx.strokeStyle = '#bf360c';
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 8; i++) {
+        const angle = (Math.PI * 2 * i) / 8 + timeT * 0.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, bossR * 1.2, angle, angle + 0.2);
+        ctx.stroke();
+      }
+      
+      // 4. 愤怒的眉毛
+      ctx.strokeStyle = '#33691e';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      // 左眉
+      ctx.beginPath();
+      ctx.moveTo(-bossR * 0.5, -bossR * 0.4);
+      ctx.lineTo(-bossR * 0.1, -bossR * 0.6);
+      ctx.stroke();
+      // 右眉
+      ctx.beginPath();
+      ctx.moveTo(bossR * 0.1, -bossR * 0.6);
+      ctx.lineTo(bossR * 0.5, -bossR * 0.4);
+      ctx.stroke();
+      
+      // 5. 眼睛（愤怒的红眼）
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(-bossR * 0.35, -bossR * 0.2, bossR * 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(bossR * 0.35, -bossR * 0.2, bossR * 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // 瞳孔（红色愤怒）
+      ctx.fillStyle = '#c62828';
+      ctx.beginPath();
+      ctx.arc(-bossR * 0.3, -bossR * 0.15, bossR * 0.12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(bossR * 0.4, -bossR * 0.15, bossR * 0.12, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // 眼睛高光
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(-bossR * 0.35, -bossR * 0.2, bossR * 0.06, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(bossR * 0.35, -bossR * 0.2, bossR * 0.06, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // 6. 鼻子（更大更明显）
+      ctx.fillStyle = '#66bb6a';
+      ctx.beginPath();
+      ctx.ellipse(0, bossR * 0.2, bossR * 0.5, bossR * 0.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // 鼻孔
+      ctx.fillStyle = '#2e7d32';
+      ctx.beginPath();
+      ctx.arc(-bossR * 0.2, bossR * 0.25, bossR * 0.12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(bossR * 0.2, bossR * 0.25, bossR * 0.12, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // 7. 獠牙
+      ctx.fillStyle = '#f5f5f5';
+      ctx.beginPath();
+      ctx.moveTo(-bossR * 0.4, bossR * 0.5);
+      ctx.lineTo(-bossR * 0.3, bossR * 0.8);
+      ctx.lineTo(-bossR * 0.2, bossR * 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(bossR * 0.2, bossR * 0.5);
+      ctx.lineTo(bossR * 0.3, bossR * 0.8);
+      ctx.lineTo(bossR * 0.4, bossR * 0.5);
+      ctx.closePath();
+      ctx.fill();
+      
+      // 8. 耳朵
+      ctx.fillStyle = '#66bb6a';
+      ctx.beginPath();
+      ctx.ellipse(-bossR * 1.1, -bossR * 0.5, bossR * 0.25, bossR * 0.18, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(bossR * 1.1, -bossR * 0.5, bossR * 0.25, bossR * 0.18, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // 9. 愤怒符号
+      ctx.fillStyle = '#ff5722';
+      ctx.font = `bold ${bossR * 0.5}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText('💢', 0, -bossR * 0.8);
+      
+      ctx.restore();
+    }
+    
+    // 绘制护盾小猪（Boss召唤的小猪）
+    function drawShieldPig(sp) {
+      ctx.save();
+      ctx.translate(sp.x, sp.y);
+      
+      const timeT = Date.now() / 1000;
+      
+      // 飞行中的旋转效果
+      if (sp.isFlying) {
+        ctx.rotate(timeT * 8); // 快速旋转
+        // 飞行轨迹特效
+        ctx.strokeStyle = 'rgba(255, 200, 0, 0.4)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.arc(0, 0, sp.r + 8 + i * 4, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      } else if (sp.moving) {
+        // 走动时的轻微摇摆
+        ctx.rotate(Math.sin(timeT * 6) * 0.1);
+      }
+      
+      // 身体
+      ctx.fillStyle = '#a5d6a7';
+      ctx.beginPath();
+      ctx.arc(0, 0, sp.r, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // 护盾光环
+      ctx.strokeStyle = sp.isFlying ? 'rgba(255, 200, 0, 0.7)' : 'rgba(0, 229, 255, 0.5)';
+      ctx.lineWidth = sp.isFlying ? 3 : 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, sp.r + 5, 0, Math.PI * 2);
+      ctx.stroke();
+      
+      // 眼睛
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(-sp.r * 0.3, -sp.r * 0.2, sp.r * 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(sp.r * 0.3, -sp.r * 0.2, sp.r * 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // 瞳孔（飞行时显示惊恐表情）
+      ctx.fillStyle = sp.isFlying ? '#c62828' : '#2d3436';
+      ctx.beginPath();
+      ctx.arc(-sp.r * 0.25, -sp.r * 0.15, sp.r * 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(sp.r * 0.35, -sp.r * 0.15, sp.r * 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // 鼻孔
+      ctx.fillStyle = '#66bb6a';
+      ctx.beginPath();
+      ctx.ellipse(0, sp.r * 0.3, sp.r * 0.25, sp.r * 0.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#2e7d32';
+      ctx.beginPath();
+      ctx.arc(-sp.r * 0.1, sp.r * 0.35, sp.r * 0.08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(sp.r * 0.1, sp.r * 0.35, sp.r * 0.08, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // 标记图标
+      ctx.fillStyle = '#00e5ff';
+      ctx.font = `${sp.r * 0.8}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(sp.isFlying ? '🛡️' : '🛡️', 0, 0);
+      
+      ctx.restore();
+    }
+    
+    function drawBlock(block) {
+      ctx.save();
+      ctx.translate(block.x + block.w/2, block.y + block.h/2);
+      ctx.rotate(block.rotation || 0);
+      
+      // 根据类型设置颜色和样式
+      let colors, fillStyle, strokeStyle;
+      if (block.type === 'wood') {
+        colors = { fill: '#deb887', stroke: '#8b7355' };
+        fillStyle = colors.fill;
+        strokeStyle = colors.stroke;
+      } else if (block.type === 'stone') {
+        colors = { fill: '#808080', stroke: '#505050' };
+        fillStyle = colors.fill;
+        strokeStyle = colors.stroke;
+      } else if (block.type === 'glass') {
+        // 玻璃方块 - 半透明蓝色
+        colors = { fill: 'rgba(135, 206, 250, 0.6)', stroke: 'rgba(70, 130, 180, 0.8)' };
+        fillStyle = colors.fill;
+        strokeStyle = colors.stroke;
+      } else if (block.type === 'iron') {
+        // 钢铁方块 - 深灰色金属质感
+        colors = { fill: '#4a5568', stroke: '#2d3748' };
+        fillStyle = colors.fill;
+        strokeStyle = colors.stroke;
+      } else {
+        colors = { fill: '#deb887', stroke: '#8b7355' };
+        fillStyle = colors.fill;
+        strokeStyle = colors.stroke;
+      }
+      
+      ctx.fillStyle = fillStyle;
+      ctx.fillRect(-block.w/2, -block.h/2, block.w, block.h);
+      ctx.strokeStyle = strokeStyle;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-block.w/2, -block.h/2, block.w, block.h);
+      
+      // 木纹
+      if (block.type === 'wood') {
+        ctx.strokeStyle = '#a0826d';
+        for (let i = 1; i <= 3; i++) {
+          const y = -block.h/2 + i * block.h / 4;
+          ctx.beginPath();
+          ctx.moveTo(-block.w/2 + 3, y);
+          ctx.lineTo(block.w/2 - 3, y);
+          ctx.stroke();
+        }
+      }
+      
+      // 玻璃光泽效果
+      if (block.type === 'glass') {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+        ctx.fillRect(-block.w/2 + 2, -block.h/2 + 2, block.w/3, block.h/4);
+      }
+      
+      // 钢铁金属光泽
+      if (block.type === 'iron') {
+        // 金属光泽线
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-block.w/2 + 2, -block.h/2 + 2);
+        ctx.lineTo(block.w/2 - 2, -block.h/2 + 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-block.w/2 + 2, -block.h/2 + 4);
+        ctx.lineTo(block.w/2 - 2, -block.h/2 + 4);
+        ctx.stroke();
+      }
+      
+      ctx.restore();
+    }
+    
+    function drawDebris(d) {
+      ctx.save();
+      ctx.translate(d.x, d.y);
+      ctx.rotate(d.rotation);
+      ctx.fillStyle = d.color;
+      ctx.fillRect(-d.w/2, -d.h/2, d.w, d.h);
+      ctx.restore();
+    }
+    
+    // 绘制黄色气球（第5只黄鸡击中猪后释放，清除方块）
+    function drawBalloon(bal) {
+      ctx.save();
+      ctx.translate(bal.x, bal.y);
+      ctx.rotate(bal.rotation);
+      
+      // 气球绳（向下飘动）
+      ctx.strokeStyle = '#8d6e63';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(0, bal.r);
+      ctx.bezierCurveTo(-4, bal.r + 10, 5, bal.r + 18, 0, bal.r + 28);
+      ctx.stroke();
+      
+      // 气球本体（黄色渐变）
+      const balGrad = ctx.createRadialGradient(-bal.r*0.3, -bal.r*0.4, 0, 0, 0, bal.r*1.3);
+      balGrad.addColorStop(0, '#fff59d');
+      balGrad.addColorStop(0.4, '#ffeb3b');
+      balGrad.addColorStop(0.8, '#fdd835');
+      balGrad.addColorStop(1, '#f9a825');
+      ctx.fillStyle = balGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, bal.r * 0.85, bal.r, 0, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // 气球底部小三角（吹气口）
+      ctx.fillStyle = '#f9a825';
+      ctx.beginPath();
+      ctx.moveTo(-3, bal.r * 0.95);
+      ctx.lineTo(3, bal.r * 0.95);
+      ctx.lineTo(0, bal.r * 1.1);
+      ctx.closePath();
+      ctx.fill();
+      
+      // 高光
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+      ctx.beginPath();
+      ctx.ellipse(-bal.r*0.3, -bal.r*0.35, bal.r*0.18, bal.r*0.28, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // 闪烁光环（让气球更醒目）
+      ctx.strokeStyle = 'rgba(255, 235, 59, 0.5)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, bal.r * 0.95, bal.r * 1.1, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      
+      ctx.restore();
+    }
+    
+    // 黑洞漩涡特效（太空鸡召唤）：黑色漩涡+多层旋臂+紫色外圈光晕
+    function drawBlackHole(bh) {
+      ctx.save();
+      ctx.translate(bh.x, bh.y);
+      const t = bh.age;
+      const R = bh.radius;
+      if (R <= 0) { ctx.restore(); return; }
+      
+      // 1. 外圈紫色光晕（大范围辐射状渐变，越外越透明）
+      const haloGrad = ctx.createRadialGradient(0, 0, R * 0.35, 0, 0, R);
+      haloGrad.addColorStop(0, 'rgba(156, 39, 176, 0.6)');
+      haloGrad.addColorStop(0.5, 'rgba(103, 58, 183, 0.35)');
+      haloGrad.addColorStop(0.8, 'rgba(63, 81, 181, 0.15)');
+      haloGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = haloGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, R, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // 2. 蓝色能量圈（脉动，围绕黑洞的光环）
+      const pulse = 0.8 + 0.2 * Math.sin(t * 0.3);
+      ctx.strokeStyle = `rgba(0, 229, 255, ${0.6 * pulse})`;
+      ctx.lineWidth = 2 + pulse * 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, R * 0.82 * pulse, 0, Math.PI * 2);
+      ctx.stroke();
+      
+      // 3. 旋臂：4条主旋臂（螺旋线），绕黑洞旋转
+      ctx.save();
+      ctx.rotate(t * 0.08);
+      const arms = 4;
+      for (let a = 0; a < arms; a++) {
+        ctx.save();
+        ctx.rotate((Math.PI * 2 * a) / arms);
+        const aGrad = ctx.createLinearGradient(0, 0, R * 0.9, 0);
+        aGrad.addColorStop(0, 'rgba(255,255,255,0.0)');
+        aGrad.addColorStop(0.15, 'rgba(255, 235, 59, 0.85)');
+        aGrad.addColorStop(0.5, 'rgba(255, 87, 34, 0.75)');
+        aGrad.addColorStop(0.85, 'rgba(186, 104, 200, 0.55)');
+        aGrad.addColorStop(1, 'rgba(74, 20, 140, 0.0)');
+        ctx.strokeStyle = aGrad;
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        // 对数螺旋线
+        for (let s = 0; s <= 1; s += 0.015) {
+          const theta = s * Math.PI * 3.5;
+          const rr = s * R * 0.9;
+          const px = Math.cos(theta) * rr;
+          const py = Math.sin(theta) * rr + s * 6;
+          if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+      
+      // 4. 小碎片（围绕黑洞飞行的微粒，让漩涡更真实）
+      const parts = 14;
+      for (let p = 0; p < parts; p++) {
+        const pa = (p / parts) * Math.PI * 2 + t * 0.12;
+        const pr = R * (0.25 + ((p % 3) * 0.2));
+        const px = Math.cos(pa) * pr;
+        const py = Math.sin(pa) * pr;
+        const col = p % 3 === 0 ? '#ffeb3b' : p % 3 === 1 ? '#e040fb' : '#40c4ff';
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(px, py, 1.6 + (p % 2), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      // 5. 黑洞核心：纯黑中心圆（吸积盘内部黑暗核心）
+      const coreR = Math.max(8, R * 0.14);
+      const coreGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, coreR);
+      coreGrad.addColorStop(0, '#000000');
+      coreGrad.addColorStop(0.7, '#000000');
+      coreGrad.addColorStop(1, 'rgba(10, 0, 30, 1)');
+      ctx.fillStyle = coreGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, coreR, 0, Math.PI * 2);
+      ctx.fill();
+      // 核心外圈（暗紫色边界）
+      ctx.strokeStyle = 'rgba(186, 104, 200, 0.9)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, coreR, 0, Math.PI * 2);
+      ctx.stroke();
+      
+      ctx.restore();
+    }
+    
+    // 事件处理
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: (e.clientX || e.touches[0].clientX) - rect.left,
+        y: (e.clientY || e.touches[0].clientY) - rect.top
+      };
+    }
+    
+    function onMouseDown(e) { handleStart(e); }
+    function onMouseMove(e) { handleMove(e); }
+    function onMouseUp(e) { handleEnd(e); }
+    
+    function onTouchStart(e) {
+      e.preventDefault();
+      handleStart(e);
+    }
+    function onTouchMove(e) {
+      e.preventDefault();
+      handleMove(e);
+    }
+    function onTouchEnd(e) {
+      e.preventDefault();
+      handleEnd(e);
+    }
+    
+    function handleStart(e) {
+      if (gameState !== 'playing' || !currentBird || currentBird.launched) return;
+      
+      const pos = getPos(e);
+      const dist = Math.hypot(pos.x - currentBird.x, pos.y - currentBird.y);
+      
+      if (dist < 60) {
+        isDragging = true;
+      }
+    }
+    
+    function handleMove(e) {
+      if (!isDragging || !currentBird) return;
+      
+      const pos = getPos(e);
+      let dx = pos.x - SLING_X;
+      let dy = pos.y - SLING_Y;
+      
+      const dist = Math.hypot(dx, dy);
+      if (dist > MAX_STRETCH) {
+        dx = dx / dist * MAX_STRETCH;
+        dy = dy / dist * MAX_STRETCH;
+      }
+      
+      currentBird.x = SLING_X + dx;
+      currentBird.y = SLING_Y + dy;
+    }
+    
+    function handleEnd(e) {
+      if (!isDragging || !currentBird) return;
+      
+      isDragging = false;
+      
+      const dx = SLING_X - currentBird.x;
+      const dy = SLING_Y - currentBird.y;
+      const dist = Math.hypot(dx, dy);
+      
+      if (dist > 20) {
+        const power = dist / MAX_STRETCH;
+        const angle = Math.atan2(dy, dx);
+        
+        currentBird.vx = Math.cos(angle) * power * 25;
+        currentBird.vy = Math.sin(angle) * power * 25;
+        currentBird.launched = true;
+        
+        birds.push(currentBird);
+        birdsRemaining--;
+        launchCount++; // 发射计数+1
+        score += 50;
+        updateUI();
+        currentBird = null;
+        
+        // 播放发射音效（鸡鸣）
+        playSound('launch');
+        
+        setTimeout(prepareNextBird, 1500);
+      } else {
+        currentBird.x = SLING_X;
+        currentBird.y = SLING_Y;
+      }
+    }
+    
+    // 启动
+    window.onload = init;
+  </script>
+</body>
+</html>
