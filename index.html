@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>冲动的小鸡</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -11,10 +11,15 @@
       font-family: 'Microsoft YaHei', sans-serif;
       background: #1a1a2e;
       min-height: 100vh;
+      min-height: 100dvh;
       display: flex;
       justify-content: center;
-      align-items: center;
-      overflow: hidden;
+      align-items: flex-start;
+      overflow: auto;
+      padding: 10px 0 22px;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
     }
     
     #app {
@@ -49,7 +54,9 @@
     canvas {
       display: block;
       cursor: crosshair;
+      touch-action: none;
     }
+    .btn, .control-btn { touch-action: manipulation; }
     
     .overlay {
       position: absolute;
@@ -1084,9 +1091,32 @@
       canvas.addEventListener('touchstart', onTouchStart, { passive: false });
       canvas.addEventListener('touchmove', onTouchMove, { passive: false });
       canvas.addEventListener('touchend', onTouchEnd, { passive: false });
-      
+
+      // 自适应屏幕缩放（手机/小窗口等比缩放整个游戏）
+      fitToScreen();
+      window.addEventListener('resize', fitToScreen);
+      window.addEventListener('orientationchange', function(){ setTimeout(fitToScreen, 120); });
+
       updateUI();
       draw();
+    }
+
+    // 自适应屏幕：窗口较矮/窄时整体等比缩放
+    function fitToScreen() {
+      const app = document.getElementById('app');
+      if (!app) return;
+      app.style.transform = '';
+      app.style.marginBottom = '';
+      const needH = app.offsetHeight + 20;
+      const needW = app.offsetWidth + 20;
+      const availH = window.innerHeight - 8;
+      const availW = window.innerWidth - 8;
+      const scale = Math.min(1, availH / needH, availW / needW);
+      if (scale < 0.999) {
+        app.style.transformOrigin = 'top center';
+        app.style.transform = 'scale(' + scale + ')';
+        app.style.marginBottom = (-(needH * (1 - scale))) + 'px';
+      }
     }
     
     // 开始游戏
@@ -1939,19 +1969,27 @@
       
       const isLastLevel = level >= levels.length;
       document.getElementById('starsDisplay').innerHTML = starsHtml;
-      document.getElementById('resultText').textContent = isLastLevel ? '🏆 恭喜通关全部10关!' : '🎉 胜利!';
+      document.getElementById('resultText').textContent = isLastLevel ? '🏆 恭喜通关第一季全部' + levels.length + '关!' : '🎉 胜利!';
       document.getElementById('resultText').className = 'result win';
       document.getElementById('resultScore').textContent = `得分: ${score}`;
-      
-      // 动态生成按钮：非最后一关显示"下一关"，否则显示"再来一局"
+
+      // 动态生成按钮：非最后一关显示"下一关"，最后一关给出"开始第二季"入口
       let btnsHtml = '';
       if (!isLastLevel) {
         btnsHtml += `<button class="btn" onclick="nextLevel()">➡️ 下一关 (第${level + 1}关)</button>`;
+      } else {
+        btnsHtml += `<button class="btn" style="background:linear-gradient(145deg,#7b1fa2,#4a148c);box-shadow:0 4px 15px rgba(123,31,162,0.5);" onclick="startSeason2()">🌟 开始第二季</button>`;
       }
       btnsHtml += `<button class="btn" onclick="restartGame()">再来一局</button>`;
       document.getElementById('resultButtons').innerHTML = btnsHtml;
-      
+
       document.getElementById('resultOverlay').classList.remove('hidden');
+    }
+
+    // 第一季通关后进入第二季（同目录下的 AngrychickS2.html）
+    function startSeason2() {
+      stopBgMusic();
+      window.location.href = 'AngrychickS2.html';
     }
     
     // 下一关
@@ -4080,9 +4118,12 @@
     // 事件处理
     function getPos(e) {
       const rect = canvas.getBoundingClientRect();
+      // 整体缩放时把屏幕坐标换算回画布逻辑坐标
+      const sx = rect.width > 0 ? canvas.width / rect.width : 1;
+      const sy = rect.height > 0 ? canvas.height / rect.height : 1;
       return {
-        x: (e.clientX || e.touches[0].clientX) - rect.left,
-        y: (e.clientY || e.touches[0].clientY) - rect.top
+        x: ((e.clientX || e.touches[0].clientX) - rect.left) * sx,
+        y: ((e.clientY || e.touches[0].clientY) - rect.top) * sy
       };
     }
     
