@@ -456,6 +456,7 @@
           <button class="btn" style="background:linear-gradient(145deg,#4caf50,#388e3c);box-shadow:0 4px 15px rgba(76,175,80,0.4);" onclick="openRanch()">🐔 牧场</button>
           <button class="btn" style="background:linear-gradient(145deg,#7b1fa2,#4a148c);box-shadow:0 4px 15px rgba(123,31,162,0.4);" onclick="openTower()">🗼 等级塔</button>
         </div>
+        <p id="playerCount" style="font-size:15px;color:#80d8ff;margin-top:10px;">👥 正在统计玩家人数…</p>
       </div>
       
       <!-- 结果界面 -->
@@ -1816,11 +1817,38 @@
       
       updateUI();
       draw();
+      // 显示累计玩家人数（失败静默，不影响游戏）
+      fetchPlayerCount().then(n => { if (n !== null) updatePlayerCountUI(n); });
     }
-    
+
+    // ===== 在线玩家统计（免费计数器 countapi.mileshilliard.com，与第一季共用）=====
+    const PLAYER_COUNT_KEY = 'chongdongxiaji_players_v1';
+    const COUNTED_FLAG = 'cxj_counted_v1';
+    function fetchPlayerCount() {
+      return fetch('https://countapi.mileshilliard.com/api/v1/get/' + PLAYER_COUNT_KEY)
+        .then(r => r.json())
+        .then(d => parseInt(d.value, 10) || 0)
+        .catch(() => null);
+    }
+    function updatePlayerCountUI(n) {
+      const el = document.getElementById('playerCount');
+      if (el && n > 0) el.textContent = '👥 已有 ' + n + ' 位玩家来挑战';
+    }
+    function recordPlayer() {
+      try {
+        if (localStorage.getItem(COUNTED_FLAG)) return;
+        localStorage.setItem(COUNTED_FLAG, '1');
+      } catch (e) { return; }
+      fetch('https://countapi.mileshilliard.com/api/v1/hit/' + PLAYER_COUNT_KEY)
+        .then(r => r.json())
+        .then(d => { const n = parseInt(d.value, 10); if (n > 0) updatePlayerCountUI(n); })
+        .catch(() => {});
+    }
+
     // 开始游戏
     function startGame() {
       initAudio(); // 初始化音频
+      recordPlayer(); // 记录玩家（每浏览器一次，与第一季共用）
       score = 0;
       level = 1;
       gameState = 'playing';
