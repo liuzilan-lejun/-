@@ -292,6 +292,7 @@
         <p style="font-size:16px;color:#4fc3f7;margin-top:4px;">🔵 第2只/🎁随机蓝色：命中分身2次(每次3只)+范围叠加伤害</p>
         <p style="font-size:16px;color:#ff6b6b;margin-top:4px;">🔴 第1只/🎁随机红色：普通高伤击杀</p>
         <button class="btn" onclick="startGame()">开始游戏</button>
+        <p id="playerCount" style="font-size:15px;color:#80d8ff;margin-top:10px;">👥 正在统计玩家人数…</p>
       </div>
       
       <!-- 结果界面 -->
@@ -1099,6 +1100,8 @@
 
       updateUI();
       draw();
+      // 显示累计玩家人数（失败静默，不影响游戏）
+      fetchPlayerCount().then(n => { if (n !== null) updatePlayerCountUI(n); });
     }
 
     // 自适应屏幕：窗口较矮/窄时整体等比缩放
@@ -1119,9 +1122,35 @@
       }
     }
     
+    // ===== 在线玩家统计（免费计数器 countapi.mileshilliard.com）=====
+    // 同一浏览器只计一次；第一、二季共用同一计数器与标记
+    const PLAYER_COUNT_KEY = 'chongdongxiaji_players_v1';
+    const COUNTED_FLAG = 'cxj_counted_v1';
+    function fetchPlayerCount() {
+      return fetch('https://countapi.mileshilliard.com/api/v1/get/' + PLAYER_COUNT_KEY)
+        .then(r => r.json())
+        .then(d => parseInt(d.value, 10) || 0)
+        .catch(() => null);
+    }
+    function updatePlayerCountUI(n) {
+      const el = document.getElementById('playerCount');
+      if (el && n > 0) el.textContent = '👥 已有 ' + n + ' 位玩家来挑战';
+    }
+    function recordPlayer() {
+      try {
+        if (localStorage.getItem(COUNTED_FLAG)) return;
+        localStorage.setItem(COUNTED_FLAG, '1');
+      } catch (e) { return; }
+      fetch('https://countapi.mileshilliard.com/api/v1/hit/' + PLAYER_COUNT_KEY)
+        .then(r => r.json())
+        .then(d => { const n = parseInt(d.value, 10); if (n > 0) updatePlayerCountUI(n); })
+        .catch(() => {});
+    }
+
     // 开始游戏
     function startGame() {
       initAudio(); // 初始化音频
+      recordPlayer(); // 记录玩家（每浏览器一次）
       score = 0;
       level = 1;
       gameState = 'playing';
